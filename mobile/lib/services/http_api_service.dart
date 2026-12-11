@@ -117,6 +117,14 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<ComparaisonHumidite> comparaisonHumidite() async =>
+      ComparaisonHumidite.fromJson(await _getJson('/fusion/soil-moisture') as Map<String, dynamic>);
+
+  @override
+  Future<Rendement> rendement() async =>
+      Rendement.fromJson(await _getJson('/predictions/yield') as Map<String, dynamic>);
+
+  @override
   Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique) async {
     final r = await _client
         .post(

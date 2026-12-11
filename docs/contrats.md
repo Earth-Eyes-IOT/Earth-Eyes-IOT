@@ -187,3 +187,44 @@ Quand envoyer (une seule fois par événement, pas à chaque mesure) :
 | Risque de maladies qui passe à `eleve` | Risque de maladies élevé | alerte |
 | Nœud sans mesure depuis plus de 60 s | Nœud hors ligne | alerte |
 | Irrigation automatique démarrée ou arrêtée | Irrigation démarrée / arrêtée | info |
+
+## 8. Fusion satellite + terrain et rendement
+
+Correspond à l'étape 5 de `docs/pipeline-backend.md`.
+
+### `GET /fusion/soil-moisture`
+
+```json
+{
+  "capteur": 27.4,
+  "smap": 18.2,
+  "ecart": 9.2,
+  "source_retenue": "capteur",
+  "age_mesure_s": 12,
+  "date_smap": "2026-12-10",
+  "genere_le": "2026-12-11T15:30:00Z"
+}
+```
+
+`source_retenue` : `capteur` si la mesure date de moins de 15 min, sinon `smap`. `capteur` vaut `null` si aucune mesure.
+
+### `GET /predictions/yield`
+
+```json
+{
+  "culture": "blé",
+  "rendement_q_ha": 32.4,
+  "intervalle_q_ha": [27.1, 37.8],
+  "confiance": 0.78,
+  "entrees": [
+    {"nom": "Humidité du sol", "valeur": 27.4, "unite": "%", "source": "capteur"},
+    {"nom": "Degrés-jours cumulés", "valeur": 1450, "unite": "°C·j", "source": "capteur+nasa_power"},
+    {"nom": "Argile", "valeur": 36, "unite": "%", "source": "soilgrids"},
+    {"nom": "NDVI", "valeur": 0.5, "unite": "", "source": "defaut"}
+  ],
+  "genere_le": "2026-12-11T15:30:00Z"
+}
+```
+
+`source` : `capteur`, `smap`, `nasa_power`, `capteur+nasa_power`, `soilgrids` ou `defaut`.
+L'application affiche chaque entrée avec une couleur selon sa source.

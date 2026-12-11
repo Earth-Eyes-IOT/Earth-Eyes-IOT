@@ -222,6 +222,45 @@ class MockApiService implements ApiService {
   }
 
   @override
+  Future<ComparaisonHumidite> comparaisonHumidite() async {
+    final capteur = _dernieres['noeud1']?.humiditeSolMoyenne;
+    return ComparaisonHumidite(
+      capteur: capteur,
+      smap: 18.2,
+      sourceRetenue: capteur != null ? 'capteur' : 'smap',
+      ageMesureSecondes: _dernieres['noeud1'] == null
+          ? null
+          : DateTime.now().difference(_dernieres['noeud1']!.timestamp).inSeconds,
+      dateSmap: DateTime.now().subtract(const Duration(days: 1)).toIso8601String().substring(0, 10),
+      genereLe: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<Rendement> rendement() async {
+    final humidite = _dernieres['noeud1']?.humiditeSolMoyenne ?? 25;
+    // Rendement plus faible quand le sol s'éloigne de l'humidité idéale (environ 28 %).
+    final facteur = (1 - (humidite - 28).abs() / 60).clamp(0.5, 1.0);
+    final valeur = 38 * facteur;
+    return Rendement(
+      culture: 'blé',
+      rendementQHa: valeur,
+      basQHa: valeur * 0.84,
+      hautQHa: valeur * 1.16,
+      confiance: 0.78,
+      entrees: [
+        EntreeModele(nom: 'Humidité du sol', valeur: humidite, unite: '%', source: 'capteur'),
+        const EntreeModele(nom: 'Degrés-jours cumulés', valeur: 1450, unite: '°C·j', source: 'capteur+nasa_power'),
+        const EntreeModele(nom: 'Pluie de la saison', valeur: 312, unite: 'mm', source: 'nasa_power'),
+        const EntreeModele(nom: 'Argile', valeur: 36, unite: '%', source: 'soilgrids'),
+        const EntreeModele(nom: 'pH du sol', valeur: 7.3, source: 'soilgrids'),
+        const EntreeModele(nom: 'NDVI', valeur: 0.5, source: 'defaut'),
+      ],
+      genereLe: DateTime.now(),
+    );
+  }
+
+  @override
   Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique) async {
     await Future.delayed(const Duration(milliseconds: 900));
     final q = question.toLowerCase();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'package:earth_eyes_iot/config.dart';
 import 'package:earth_eyes_iot/main.dart';
 import 'package:earth_eyes_iot/models/mesure.dart';
 import 'package:earth_eyes_iot/models/previsions.dart';
@@ -68,6 +69,38 @@ void main() {
     });
     expect(p.heureProchaineIrrigation, isNull);
     expect(p.prevision.single.humiditeSol, 31.8);
+  });
+
+  test('Les adresses du serveur sont normalisées', () {
+    expect(Config.normaliserAdresse('192.168.1.20:8000/'), 'http://192.168.1.20:8000');
+    expect(Config.normaliserAdresse(' https://serveur.local '), 'https://serveur.local');
+    Config.apiBaseUrl = 'https://serveur.local';
+    expect(Config.wsUrl, 'wss://serveur.local/ws/live');
+    Config.apiBaseUrl = Config.adresseParDefaut;
+  });
+
+  test('Le rendement et la comparaison se lisent depuis le JSON du contrat', () {
+    final r = Rendement.fromJson({
+      'culture': 'blé',
+      'rendement_q_ha': 32.4,
+      'intervalle_q_ha': [27.1, 37.8],
+      'confiance': 0.78,
+      'entrees': [
+        {'nom': 'Humidité du sol', 'valeur': 27.4, 'unite': '%', 'source': 'capteur'},
+        {'nom': 'NDVI', 'valeur': 0.5, 'source': 'defaut'},
+      ],
+      'genere_le': '2026-12-11T15:30:00Z',
+    });
+    expect(r.basQHa, 27.1);
+    expect(r.entrees.where((e) => e.vientDesCapteurs), hasLength(1));
+
+    final c = ComparaisonHumidite.fromJson({
+      'capteur': 27.4,
+      'smap': 18.2,
+      'source_retenue': 'capteur',
+      'genere_le': '2026-12-11T15:30:00Z',
+    });
+    expect(c.ecart, closeTo(9.2, 0.001));
   });
 
   testWidgets('Le tableau de bord affiche les nœuds simulés', (tester) async {

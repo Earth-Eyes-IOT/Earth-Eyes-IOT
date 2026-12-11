@@ -171,3 +171,106 @@ class Anomalie {
     }
   }
 }
+
+/// Une entrée du modèle de rendement, avec l'origine de sa valeur.
+class EntreeModele {
+  final String nom;
+  final double valeur;
+  final String unite;
+  final String source;
+
+  const EntreeModele({required this.nom, required this.valeur, this.unite = '', required this.source});
+
+  factory EntreeModele.fromJson(Map<String, dynamic> json) => EntreeModele(
+        nom: json['nom'] as String,
+        valeur: _nombre(json['valeur']),
+        unite: (json['unite'] ?? '') as String,
+        source: (json['source'] ?? 'defaut') as String,
+      );
+
+  bool get vientDesCapteurs => source.contains('capteur');
+
+  String get libelleSource {
+    switch (source) {
+      case 'capteur':
+        return 'Capteur';
+      case 'smap':
+        return 'NASA SMAP';
+      case 'nasa_power':
+        return 'NASA POWER';
+      case 'capteur+nasa_power':
+        return 'Capteur + NASA';
+      case 'soilgrids':
+        return 'SoilGrids';
+      case 'defaut':
+        return 'Valeur par défaut';
+      default:
+        return source;
+    }
+  }
+}
+
+/// Rendement estimé par le modèle existant, alimenté par la fusion satellite + terrain.
+class Rendement {
+  final String culture;
+  final double rendementQHa;
+  final double basQHa;
+  final double hautQHa;
+  final double confiance;
+  final List<EntreeModele> entrees;
+  final DateTime genereLe;
+
+  const Rendement({
+    required this.culture,
+    required this.rendementQHa,
+    required this.basQHa,
+    required this.hautQHa,
+    required this.confiance,
+    required this.entrees,
+    required this.genereLe,
+  });
+
+  factory Rendement.fromJson(Map<String, dynamic> json) {
+    final intervalle = (json['intervalle_q_ha'] as List?) ?? const [];
+    final valeur = _nombre(json['rendement_q_ha']);
+    return Rendement(
+      culture: (json['culture'] ?? '') as String,
+      rendementQHa: valeur,
+      basQHa: intervalle.length == 2 ? _nombre(intervalle[0]) : valeur,
+      hautQHa: intervalle.length == 2 ? _nombre(intervalle[1]) : valeur,
+      confiance: _nombre(json['confiance'] ?? 0).clamp(0.0, 1.0),
+      entrees: ((json['entrees'] ?? []) as List).map((e) => EntreeModele.fromJson(e as Map<String, dynamic>)).toList(),
+      genereLe: _date(json['genere_le']),
+    );
+  }
+}
+
+/// Comparaison entre l'humidité mesurée par les capteurs et celle du satellite NASA SMAP.
+class ComparaisonHumidite {
+  final double? capteur;
+  final double smap;
+  final String sourceRetenue;
+  final int? ageMesureSecondes;
+  final String? dateSmap;
+  final DateTime genereLe;
+
+  const ComparaisonHumidite({
+    required this.capteur,
+    required this.smap,
+    required this.sourceRetenue,
+    this.ageMesureSecondes,
+    this.dateSmap,
+    required this.genereLe,
+  });
+
+  double? get ecart => capteur == null ? null : capteur! - smap;
+
+  factory ComparaisonHumidite.fromJson(Map<String, dynamic> json) => ComparaisonHumidite(
+        capteur: json['capteur'] == null ? null : _nombre(json['capteur']),
+        smap: _nombre(json['smap']),
+        sourceRetenue: (json['source_retenue'] ?? 'smap') as String,
+        ageMesureSecondes: (json['age_mesure_s'] as num?)?.toInt(),
+        dateSmap: json['date_smap'] as String?,
+        genereLe: _date(json['genere_le']),
+      );
+}

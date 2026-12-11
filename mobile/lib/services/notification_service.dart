@@ -32,6 +32,7 @@ class NotificationService {
   final Map<String, DateTime> _dernieresAlertes = {};
   final Map<String, DateTime> _derniereMesureParNoeud = {};
   final List<StreamSubscription<dynamic>> _abonnements = [];
+  final List<StreamSubscription<dynamic>> _surveillance = [];
   Timer? _verification;
   bool _pret = false;
   int _prochainId = 0;
@@ -108,7 +109,9 @@ class NotificationService {
   void surveiller(ApiService api) {
     if (!disponible) return;
 
-    _abonnements.add(api.fluxDirect().listen(_verifierMesure, onError: (Object _) {}));
+    // Arrête la surveillance de l'ancienne connexion (après un changement de réglages).
+    _arreterSurveillance();
+    _surveillance.add(api.fluxDirect().listen(_verifierMesure, onError: (Object _) {}));
 
     _verification = Timer.periodic(const Duration(minutes: 1), (_) async {
       _verifierNoeudsHorsLigne();
@@ -155,8 +158,18 @@ class NotificationService {
     });
   }
 
-  void fermer() {
+  void _arreterSurveillance() {
     _verification?.cancel();
+    _verification = null;
+    for (final a in _surveillance) {
+      a.cancel();
+    }
+    _surveillance.clear();
+    _derniereMesureParNoeud.clear();
+  }
+
+  void fermer() {
+    _arreterSurveillance();
     for (final a in _abonnements) {
       a.cancel();
     }

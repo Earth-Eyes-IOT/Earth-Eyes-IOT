@@ -10,7 +10,10 @@ import 'previsions_screen.dart';
 class HomeScreen extends StatefulWidget {
   final ApiService api;
 
-  const HomeScreen({super.key, required this.api});
+  /// Appelé quand les réglages (simulation, adresse du serveur) ont changé.
+  final VoidCallback? onReglagesModifies;
+
+  const HomeScreen({super.key, required this.api, this.onReglagesModifies});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -28,7 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      DashboardScreen(api: widget.api),
+      DashboardScreen(api: widget.api, onReglagesModifies: widget.onReglagesModifies),
       IrrigationScreen(api: widget.api),
       PrevisionsScreen(api: widget.api),
       AssistantScreen(api: widget.api),

@@ -7,12 +7,14 @@ import '../models/mesure.dart';
 import '../services/api_service.dart';
 import '../widgets/carte_noeud.dart';
 import 'historique_screen.dart';
+import 'reglages_screen.dart';
 
 /// Tableau de bord : mesures en direct de chaque nœud.
 class DashboardScreen extends StatefulWidget {
   final ApiService api;
+  final VoidCallback? onReglagesModifies;
 
-  const DashboardScreen({super.key, required this.api});
+  const DashboardScreen({super.key, required this.api, this.onReglagesModifies});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -78,9 +80,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           if (Config.donneesSimulees)
             const Padding(
-              padding: EdgeInsets.only(right: 12),
+              padding: EdgeInsets.only(right: 4),
               child: Chip(label: Text('Simulation')),
             ),
+          IconButton(
+            tooltip: 'Réglages',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ReglagesScreen(onEnregistre: () => widget.onReglagesModifies?.call()),
+              ),
+            ),
+          ),
         ],
       ),
       body: RefreshIndicator(

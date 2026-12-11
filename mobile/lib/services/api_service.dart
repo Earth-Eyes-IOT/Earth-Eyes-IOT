@@ -33,6 +33,12 @@ abstract class ApiService {
   /// Anomalies détectées par la passerelle (modèle 3).
   Future<List<Anomalie>> anomalies();
 
+  /// Humidité du sol : capteurs comparés au satellite NASA SMAP.
+  Future<ComparaisonHumidite> comparaisonHumidite();
+
+  /// Rendement estimé (modèle existant alimenté par la fusion).
+  Future<Rendement> rendement();
+
   /// Envoie une question à l'agent IA, avec l'historique de la conversation.
   Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique);
 

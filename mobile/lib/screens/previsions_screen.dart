@@ -22,6 +22,8 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
   late Future<PrevisionIrrigation> _irrigation;
   late Future<RisqueMaladie> _risque;
   late Future<List<Anomalie>> _anomalies;
+  late Future<ComparaisonHumidite> _comparaison;
+  late Future<Rendement> _rendement;
   Timer? _rafraichissement;
 
   @override
@@ -37,6 +39,8 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
     _irrigation = widget.api.previsionIrrigation();
     _risque = widget.api.risqueMaladie();
     _anomalies = widget.api.anomalies();
+    _comparaison = widget.api.comparaisonHumidite();
+    _rendement = widget.api.rendement();
   }
 
   @override
@@ -65,6 +69,8 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
             await _irrigation;
             await _risque;
             await _anomalies;
+            await _comparaison;
+            await _rendement;
           } catch (_) {
             // Les erreurs sont affichées dans chaque section.
           }
@@ -77,6 +83,11 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
               erreur: 'Prévision d\'irrigation indisponible',
               builder: (p) => _CarteIrrigation(prevision: p),
             ),
+            _Section<ComparaisonHumidite>(
+              future: _comparaison,
+              erreur: 'Comparaison satellite / terrain indisponible',
+              builder: (c) => _CarteComparaison(comparaison: c),
+            ),
             _Section<RisqueMaladie>(
               future: _risque,
               erreur: 'Risque de maladies indisponible',
@@ -86,6 +97,11 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
               future: _anomalies,
               erreur: 'Liste des anomalies indisponible',
               builder: (a) => _CarteAnomalies(anomalies: a),
+            ),
+            _Section<Rendement>(
+              future: _rendement,
+              erreur: 'Rendement estimé indisponible',
+              builder: (r) => _CarteRendement(rendement: r),
             ),
           ],
         ),
@@ -355,6 +371,181 @@ class _CarteAnomalies extends StatelessWidget {
                 subtitle: Text('${a.message}\n${format.format(a.instant)}'),
                 isThreeLine: true,
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Humidité du sol : capteurs de la maquette comparés au satellite NASA SMAP.
+class _CarteComparaison extends StatelessWidget {
+  final ComparaisonHumidite comparaison;
+
+  const _CarteComparaison({required this.comparaison});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = comparaison;
+    final ecart = c.ecart;
+    final maximum = <double>[c.capteur ?? 0.0, c.smap, 1.0].reduce((a, b) => a > b ? a : b) * 1.15;
+
+    Widget barre(String libelle, double? valeur, Color couleur, String detail) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(libelle, style: theme.textTheme.bodyMedium)),
+                Text(valeur == null ? '—' : '${valeur.toStringAsFixed(1)} %',
+                    style: theme.textTheme.titleMedium?.copyWith(color: couleur, fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: valeur == null ? 0 : (valeur / maximum).clamp(0.0, 1.0),
+                minHeight: 10,
+                color: couleur,
+                backgroundColor: couleur.withAlpha(35),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(detail, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Titre(
+              icone: Icons.satellite_alt,
+              texte: 'Humidité du sol : satellite / terrain',
+              trailing: Chip(
+                label: Text(c.sourceRetenue == 'capteur' ? 'Capteur retenu' : 'SMAP retenu'),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+            barre(
+              'Capteurs de la maquette',
+              c.capteur,
+              Colors.green,
+              c.ageMesureSecondes == null ? 'Aucune mesure' : 'Mesure locale, il y a ${c.ageMesureSecondes} s',
+            ),
+            barre(
+              'NASA SMAP (maille de 9 km)',
+              c.smap,
+              Colors.blue,
+              c.dateSmap == null ? 'Moyenne régionale' : 'Moyenne régionale du ${c.dateSmap}',
+            ),
+            if (ecart != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Écart : ${ecart.abs().toStringAsFixed(1)} points '
+                '(${ecart >= 0 ? 'la parcelle est plus humide' : 'la parcelle est plus sèche'} que la moyenne régionale).',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Le satellite donne une moyenne sur une large zone ; le capteur mesure la parcelle elle-même. '
+                'Les décisions d\'irrigation utilisent la mesure locale quand elle est récente.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Rendement estimé, avec l'origine de chaque donnée utilisée par le modèle.
+class _CarteRendement extends StatelessWidget {
+  final Rendement rendement;
+
+  const _CarteRendement({required this.rendement});
+
+  static Color couleurSource(String source) {
+    if (source.contains('capteur')) return Colors.green;
+    if (source.contains('nasa') || source == 'smap') return Colors.blue;
+    if (source == 'soilgrids') return Colors.brown;
+    return Colors.grey;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = rendement;
+    final nbCapteurs = r.entrees.where((e) => e.vientDesCapteurs).length;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Titre(icone: Icons.agriculture, texte: 'Rendement estimé${r.culture.isEmpty ? '' : ' – ${r.culture}'}'),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(r.rendementQHa.toStringAsFixed(1),
+                    style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(width: 6),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('q/ha', style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
+            Text(
+              'Entre ${r.basQHa.toStringAsFixed(1)} et ${r.hautQHa.toStringAsFixed(1)} q/ha · '
+              'confiance ${(r.confiance * 100).round()} %',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Text('Données utilisées ($nbCapteurs venant des capteurs)', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            for (final e in r.entrees)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(e.nom, style: theme.textTheme.bodyMedium)),
+                    Text(
+                      '${e.valeur.toStringAsFixed(e.valeur.abs() >= 100 ? 0 : 1)}${e.unite.isEmpty ? '' : ' ${e.unite}'}',
+                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: couleurSource(e.source).withAlpha(40),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        e.libelleSource,
+                        style: theme.textTheme.labelSmall?.copyWith(color: couleurSource(e.source)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 4),
+            Text(
+              'Modèle Random Forest existant, alimenté par les capteurs quand ils sont disponibles '
+              'et par les données NASA sinon.',
+              style: theme.textTheme.bodySmall,
+            ),
           ],
         ),
       ),

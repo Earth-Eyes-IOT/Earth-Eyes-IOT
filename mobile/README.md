@@ -9,7 +9,8 @@ Application Flutter (Android) de la parcelle connectée.
 | Capteurs en direct (3 nœuds, en ligne / hors ligne) | ✅ |
 | Irrigation : pompe, mode automatique, seuils, niveau de la cuve | ✅ |
 | Historique (graphiques sur 1 h, 24 h, 7 j) : toucher la carte d'un nœud | ✅ |
-| Prévisions : irrigation (modèle 1), risque de maladies (modèle 2), anomalies (modèle 3) | ✅ |
+| Prévisions : irrigation (modèle 1), comparaison capteur / SMAP, risque de maladies (modèle 2), anomalies (modèle 3), rendement estimé | ✅ |
+| Réglages : mode simulation et adresse du serveur modifiables dans l'application (icône ⚙ du tableau de bord) | ✅ |
 | Notifications : push Firebase (application fermée) + alertes locales (cuve, sol sec, risque, anomalies, nœud hors ligne) | ✅ |
 | Assistant : chat avec l'agent IA, outils utilisés, confirmation avant de démarrer la pompe | ✅ |
 
@@ -50,10 +51,13 @@ fonctionnent même sans Firebase, y compris en mode simulation.
 
 ## Données simulées ou vrai serveur
 
-Dans `lib/config.dart` :
+Dans l'application : tableau de bord → icône ⚙ **Réglages**.
 
-- `donneesSimulees = true` : l'application fonctionne seule, avec des mesures simulées (le sol sèche, la pompe l'humidifie, la cuve se vide).
-- `donneesSimulees = false` : l'application se connecte au serveur FastAPI. Mettre l'adresse IP du PC serveur dans `apiBaseUrl` et `wsUrl`.
+- **Données simulées** activées : l'application fonctionne seule (le sol sèche, la pompe l'humidifie, la cuve se vide).
+- **Données simulées** désactivées : l'application se connecte au serveur FastAPI. Saisir l'adresse du PC serveur
+  (par exemple `http://192.168.1.20:8000`), utiliser **Tester la connexion**, puis **Enregistrer et reconnecter**.
+
+Les réglages sont conservés sur le téléphone. Valeurs par défaut dans `lib/config.dart`.
 
 Les endpoints et le format des mesures suivent `docs/contrats.md`.
 
