@@ -17,10 +17,12 @@ mobile/.flutter-plugins
 mobile/.flutter-plugins-dependencies
 mobile/build/
 mobile/.packages
-mobile/android/app/google-services.json
 mobile/android/key.properties
 mobile/android/**/*.jks
 mobile/ios/Runner/GoogleService-Info.plist
+# Clé de compte de service Firebase du serveur : secrète, jamais dans Git
+*firebase-adminsdk*.json
+serviceAccount*.json
 
 # Éditeurs et système
 .idea/

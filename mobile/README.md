@@ -10,7 +10,7 @@ Application Flutter (Android) de la parcelle connectée.
 | Irrigation : pompe, mode automatique, seuils, niveau de la cuve | ✅ |
 | Historique (graphiques sur 1 h, 24 h, 7 j) : toucher la carte d'un nœud | ✅ |
 | Prévisions : irrigation (modèle 1), risque de maladies (modèle 2), anomalies (modèle 3) | ✅ |
-| Notifications push (Firebase) | à faire |
+| Notifications : push Firebase (application fermée) + alertes locales (cuve, sol sec, risque, anomalies, nœud hors ligne) | ✅ |
 | Assistant : chat avec l'agent IA, outils utilisés, confirmation avant de démarrer la pompe | ✅ |
 
 ## Installation
@@ -32,6 +32,21 @@ Ensuite, dans `android/app/src/main/AndroidManifest.xml`, ajouter :
 
 - avant la balise `<application>` : `<uses-permission android:name="android.permission.INTERNET"/>`
 - dans la balise `<application ...>` : `android:usesCleartextTraffic="true"` (le serveur de la maquette est en HTTP)
+
+## Notifications (Firebase)
+
+Les notifications ne fonctionnent que sur Android (pas dans Chrome).
+
+1. Sur https://console.firebase.google.com, ouvrir le projet Firebase de l'équipe.
+2. Télécharger `google-services.json` (Paramètres du projet → Vos applications → application Android
+   `ma.eartheyes.earth_eyes_iot`) et le placer dans `mobile/android/app/`.
+3. `flutter pub get` puis `flutter run` sur un téléphone ou un émulateur Android.
+
+L'application s'abonne au sujet `alertes-p1`. Pour tester sans serveur : console Firebase → Messaging →
+« Nouvelle campagne » → Notification → cible « Sujet » `alertes-p1`.
+
+Les alertes locales (cuve presque vide, sol très sec, risque élevé, anomalie critique, nœud hors ligne)
+fonctionnent même sans Firebase, y compris en mode simulation.
 
 ## Données simulées ou vrai serveur
 

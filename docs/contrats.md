@@ -153,3 +153,37 @@ Réponse :
 - Pour démarrer ou arrêter la pompe, l'agent **ne commande jamais directement** : il renvoie
   `"ui_action": "confirmer_pompe"` et `"ui_payload": {"action": "ON"}` (ou `"OFF"`).
   L'application affiche alors les boutons Confirmer / Annuler, et c'est elle qui appelle `POST /pump`.
+
+## 7. Notifications push (Firebase Cloud Messaging)
+
+L'application s'abonne au sujet **`alertes-p1`** (`alertes-<parcelle>`). Le serveur n'a donc pas besoin de connaître
+les téléphones : il envoie au sujet, tous les téléphones abonnés reçoivent l'alerte.
+
+Côté serveur (Python, bibliothèque `firebase-admin`) :
+
+```python
+import firebase_admin
+from firebase_admin import credentials, messaging
+
+# Clé du compte de service : console Firebase → Paramètres du projet → Comptes de service
+# → « Générer une nouvelle clé privée ». Fichier SECRET : jamais dans Git (déjà ignoré).
+firebase_admin.initialize_app(credentials.Certificate("backend/secrets/firebase-adminsdk.json"))
+
+def envoyer_alerte(titre: str, texte: str, parcelle: str = "p1") -> None:
+    messaging.send(messaging.Message(
+        topic=f"alertes-{parcelle}",
+        notification=messaging.Notification(title=titre, body=texte),
+        android=messaging.AndroidConfig(priority="high",
+                                        notification=messaging.AndroidNotification(channel_id="alertes")),
+    ))
+```
+
+Quand envoyer (une seule fois par événement, pas à chaque mesure) :
+
+| Événement | Titre | Gravité |
+|---|---|---|
+| Cuve ≤ 10 % | Cuve presque vide | critique |
+| Anomalie `critique` détectée | Anomalie critique : … | critique |
+| Risque de maladies qui passe à `eleve` | Risque de maladies élevé | alerte |
+| Nœud sans mesure depuis plus de 60 s | Nœud hors ligne | alerte |
+| Irrigation automatique démarrée ou arrêtée | Irrigation démarrée / arrêtée | info |
