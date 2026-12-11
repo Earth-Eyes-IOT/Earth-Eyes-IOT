@@ -35,7 +35,7 @@ Nœuds virtuels 2 et 3 (simulateur MQTT) ─┐
                          Application mobile Flutter
 ```
 
-Le plan complet est dans [`docs/Plan-projet-IoT-v3.pdf`](docs/Plan-projet-IoT-v3.pdf), le travail détaillé du backend dans [`docs/pipeline-backend.md`](docs/pipeline-backend.md) et les conventions communes
+Le plan complet est dans [`docs/Plan-projet-IoT-v4.pdf`](docs/Plan-projet-IoT-v4.pdf), le travail détaillé du backend dans [`docs/pipeline-backend.md`](docs/pipeline-backend.md) et les conventions communes
 (topics MQTT, format JSON, endpoints, adressage) dans [`docs/contrats.md`](docs/contrats.md).
 
 ## Règles de travail

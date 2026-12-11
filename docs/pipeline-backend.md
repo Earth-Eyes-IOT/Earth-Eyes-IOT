@@ -1,6 +1,6 @@
 # Pipeline du backend et du machine learning
 
-Responsable : Fatima Zahra. Ce document remplace la partie « backend » du plan v3 sur un point essentiel :
+Responsable : Fatima Zahra. Ce document détaille la partie de Fatima Zahra du plan v4 (section 9). Point essentiel :
 **les modèles et les données NASA déjà en place sont conservés**. Les capteurs IoT viennent les enrichir
 (mesure locale en temps réel) au lieu de les remplacer.
 
@@ -20,7 +20,7 @@ C'est ce qui permet de montrer au jury la comparaison satellite / terrain.
 
 ## Compatibilité avec le matériel de la maquette
 
-Le pipeline n'utilise **que** le matériel de la liste v3 (`docs/Plan-projet-IoT-v3.pdf`, section 3) :
+Le pipeline n'utilise **que** le matériel de la liste de matériel (`docs/Plan-projet-IoT-v4.pdf`, section 3) :
 
 | Matériel | Champ du JSON | Utilisé par |
 |---|---|---|
