@@ -21,6 +21,9 @@ abstract class ApiService {
   /// Démarre ou arrête la pompe.
   Future<void> commanderPompe(bool marche);
 
+  /// Réglages d'irrigation enregistrés sur le serveur.
+  Future<ReglagesIrrigation> lireReglages();
+
   /// Envoie les réglages d'irrigation.
   Future<void> enregistrerReglages(ReglagesIrrigation reglages);
 

@@ -105,6 +105,9 @@ class MockApiService implements ApiService {
   }
 
   @override
+  Future<ReglagesIrrigation> lireReglages() async => _reglages;
+
+  @override
   Future<void> enregistrerReglages(ReglagesIrrigation reglages) async {
     _reglages = reglages;
   }

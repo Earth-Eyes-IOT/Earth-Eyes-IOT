@@ -87,6 +87,10 @@ class HttpApiService implements ApiService {
   }
 
   @override
+  Future<ReglagesIrrigation> lireReglages() async =>
+      ReglagesIrrigation.fromJson(await _getJson('/settings/thresholds') as Map<String, dynamic>);
+
+  @override
   Future<void> enregistrerReglages(ReglagesIrrigation reglages) async {
     final r = await _client.post(
       _url('/settings/thresholds'),

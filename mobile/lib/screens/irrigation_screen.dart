@@ -28,6 +28,10 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
   @override
   void initState() {
     super.initState();
+    // Reprend les réglages enregistrés (serveur ou simulation).
+    widget.api.lireReglages().then((r) {
+      if (mounted) setState(() => _reglages = r);
+    }).catchError((Object _) {});
     widget.api.dernieresMesures().then((m) {
       if (mounted) setState(() => _mesure = m[widget.noeudPompe]);
     }).catchError((Object _) {});
