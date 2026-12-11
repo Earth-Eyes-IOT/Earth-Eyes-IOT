@@ -168,8 +168,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       decoration: InputDecoration(
                         hintText: 'Posez une question sur la parcelle…',
                         filled: true,
-                        fillColor: theme.colorScheme.surfaceContainerHighest,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                        fillColor: theme.colorScheme.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
+                        ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       ),
                     ),
@@ -203,7 +210,14 @@ class _Accueil extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       children: [
         const SizedBox(height: 24),
-        Icon(Icons.eco, size: 56, color: theme.colorScheme.primary),
+        Center(
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
+            child: Icon(Icons.eco, size: 42, color: theme.colorScheme.onPrimary),
+          ),
+        ),
         const SizedBox(height: 12),
         Text('Assistant de la parcelle', textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
@@ -234,7 +248,7 @@ class _Bulle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final utilisateur = message.role == RoleMessage.utilisateur;
-    final fond = utilisateur ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest;
+    final fond = utilisateur ? theme.colorScheme.primary : theme.colorScheme.surface;
     final couleurTexte = utilisateur ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
 
     return Align(
@@ -246,6 +260,7 @@ class _Bulle extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: fond,
+            border: utilisateur ? null : Border.all(color: theme.colorScheme.outlineVariant),
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(16),
               topRight: const Radius.circular(16),
@@ -311,7 +326,8 @@ class _Reflexion extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
+          color: theme.colorScheme.surface,
+          border: Border.all(color: theme.colorScheme.outlineVariant),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(

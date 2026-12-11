@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../models/previsions.dart';
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../widgets/carte_noeud.dart';
 import '../widgets/graphique_mesure.dart';
 
@@ -76,7 +77,7 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
           }
         },
         child: ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
             _Section<PrevisionIrrigation>(
               future: _irrigation,
@@ -189,7 +190,7 @@ class _CarteIrrigation extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: prevision.irrigationRecommandee
-                        ? theme.colorScheme.primaryContainer
+                        ? Couleurs.eau.withAlpha(30)
                         : theme.colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -222,7 +223,7 @@ class _CarteIrrigation extends StatelessWidget {
         GraphiqueMesure(
           titre: 'Humidité du sol prévue',
           unite: '%',
-          couleur: Colors.brown,
+          couleur: Couleurs.terre,
           points: [for (final p in prevision.prevision) PointMesure(p.instant, p.humiditeSol)],
         ),
       ],
@@ -238,11 +239,11 @@ class _CarteRisque extends StatelessWidget {
   static Color couleur(NiveauRisque niveau) {
     switch (niveau) {
       case NiveauRisque.faible:
-        return Colors.green;
+        return Couleurs.ok;
       case NiveauRisque.moyen:
-        return Colors.orange;
+        return Couleurs.attention;
       case NiveauRisque.eleve:
-        return Colors.red;
+        return Couleurs.critique;
     }
   }
 
@@ -328,11 +329,11 @@ class _CarteAnomalies extends StatelessWidget {
   static (IconData, Color) _style(Gravite g) {
     switch (g) {
       case Gravite.critique:
-        return (Icons.error, Colors.red);
+        return (Icons.error, Couleurs.critique);
       case Gravite.alerte:
-        return (Icons.warning_amber, Colors.orange);
+        return (Icons.warning_amber, Couleurs.attention);
       case Gravite.info:
-        return (Icons.info_outline, Colors.blueGrey);
+        return (Icons.info_outline, Couleurs.air);
     }
   }
 
@@ -360,7 +361,7 @@ class _CarteAnomalies extends StatelessWidget {
             if (triees.isEmpty)
               const ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.check_circle, color: Colors.green),
+                leading: Icon(Icons.check_circle, color: Couleurs.ok),
                 title: Text('Aucune anomalie'),
               ),
             for (final a in triees)
@@ -438,13 +439,13 @@ class _CarteComparaison extends StatelessWidget {
             barre(
               'Capteurs de la maquette',
               c.capteur,
-              Colors.green,
+              Couleurs.ok,
               c.ageMesureSecondes == null ? 'Aucune mesure' : 'Mesure locale, il y a ${c.ageMesureSecondes} s',
             ),
             barre(
               'NASA SMAP (maille de 9 km)',
               c.smap,
-              Colors.blue,
+              Couleurs.eau,
               c.dateSmap == null ? 'Moyenne régionale' : 'Moyenne régionale du ${c.dateSmap}',
             ),
             if (ecart != null) ...[
@@ -475,9 +476,9 @@ class _CarteRendement extends StatelessWidget {
   const _CarteRendement({required this.rendement});
 
   static Color couleurSource(String source) {
-    if (source.contains('capteur')) return Colors.green;
-    if (source.contains('nasa') || source == 'smap') return Colors.blue;
-    if (source == 'soilgrids') return Colors.brown;
+    if (source.contains('capteur')) return Couleurs.ok;
+    if (source.contains('nasa') || source == 'smap') return Couleurs.eau;
+    if (source == 'soilgrids') return Couleurs.terre;
     return Colors.grey;
   }
 

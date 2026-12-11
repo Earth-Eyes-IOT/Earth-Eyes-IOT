@@ -33,6 +33,7 @@ ThemeData themeClair() {
     surface: Colors.white,
     onSurface: Couleurs.encre,
     error: Couleurs.critique,
+    outlineVariant: const Color(0xFFDDE5D9),
   );
   return _theme(schema, fond: Couleurs.sauge, bordure: const Color(0xFFDDE5D9));
 }
@@ -46,7 +47,7 @@ ThemeData themeSombre() {
 }
 
 ThemeData _theme(ColorScheme schema, {required Color fond, required Color bordure}) {
-  final base = ThemeData(colorScheme: schema, useMaterial3: true);
+  final base = ThemeData(colorScheme: schema, useMaterial3: true, fontFamily: 'Figtree');
   final texte = base.textTheme;
   return base.copyWith(
     scaffoldBackgroundColor: fond,
