@@ -40,9 +40,8 @@ api_key = os.environ.get("GEMINI_API_KEY", "")
 
 # Modèles Gemini avec basculement automatique en cas de quota ou latence
 GEMINI_MODELS = [
-    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
     "gemini-flash-latest",
-    "gemini-2.5-flash"
 ]
 
 def call_gemini_brain(prompt: str, is_json: bool = False, timeout: int = 12) -> str:
@@ -65,15 +64,17 @@ def call_gemini_brain(prompt: str, is_json: bool = False, timeout: int = 12) -> 
             r = requests.post(url, json=payload, timeout=timeout)
             if r.status_code == 200:
                 data = r.json()
+                print(f"[DEBUG gemini] {model_name} -> 200, finishReason={[c.get('finishReason') for c in data.get('candidates', [])]}, feedback={data.get('promptFeedback')}")
                 candidates = data.get("candidates", [])
                 if candidates:
                     parts = candidates[0].get("content", {}).get("parts", [])
                     if parts and "text" in parts[0]:
                         return parts[0]["text"].strip()
-            elif r.status_code == 429:
-                # Quota dépassé sur ce modèle, essayer le suivant
+            else:
+                print(f"[DEBUG gemini] {model_name} -> HTTP {r.status_code} : {r.text[:300]}")
                 continue
         except Exception as e:
+            print(f"[DEBUG gemini] {model_name} -> exception : {e}")
             continue
     return ""
 
@@ -612,7 +613,10 @@ ALL_TOOLS_CALLABLE = {
     "consult_rag_knowledge": tool_consult_rag_knowledge
 }
 
-
+import inspect
+from step5_llm.iot_tools import OUTILS_IOT
+IOT_TOOL_NAMES = {f.__name__ for f in OUTILS_IOT}
+ALL_TOOLS_CALLABLE.update({f.__name__: f for f in OUTILS_IOT})
 # =====================================================================
 # 2. DIAGNOSTIC VISION MULTIMODAL COMBINÉ (STEP 1)
 # =====================================================================
@@ -950,6 +954,40 @@ Tu disposes d'une autonomie totale pour décider quelles briques scientifiques a
     - Utilité : Base documentaire scientifique officielle de l'INRA Maroc (bulletins Meknès), de la FAO (manuels FAO-33 / FAO-56) et de l'ICARDA sur l'efficience de l'eau et les vertisols.
     - Entrées : {{"query": str, "crop": str}}
     - Sorties : retrieved_count, citations (titres, sources officielles, extraits), top_chunk_full.
+12. lire_capteurs
+    - Utilité : Dernières mesures des capteurs IoT de la parcelle (humidité du sol, température, humidité de l'air, pluie, niveau de cuve, état de la pompe) et statut en ligne des nœuds.
+    - Entrées : {{"noeud": "noeud2"|"noeud3"|"" pour tous}}
+    - Sorties : mesures, statuts.
+
+13. historique_capteurs
+    - Utilité : Historique des mesures d'un nœud sur les dernières heures.
+    - Entrées : {{"noeud": str, "heures": int}}
+    - Sorties : mesures.
+
+14. prevoir_humidite
+    - Utilité : Prévision de l'humidité du sol à 30 minutes (modèle ML) et délai avant la prochaine irrigation.
+    - Entrées : {{"noeud": "noeud2"|"noeud3"}}
+    - Sorties : humidite_actuelle, humidite_prevue_30min, prochaine_irrigation_dans_min.
+
+15. risque_maladies
+    - Utilité : Risque de maladies fongiques (mildiou) calculé sur les 24 dernières heures à partir des capteurs.
+    - Entrées : {{"noeud": str ou ""}}
+    - Sorties : niveau, score, facteurs, conseils.
+
+16. lister_anomalies
+    - Utilité : Anomalies récentes détectées sur les capteurs (valeurs aberrantes, sonde défaillante).
+    - Entrées : {{}}
+    - Sorties : anomalies.
+
+17. decider_irrigation
+    - Utilité : Décide s'il faut arroser maintenant d'après l'humidité du sol (capteur ou SMAP), le niveau de cuve, la pluie prévue et les seuils. À appeler pour toute question du type "dois-je arroser ?".
+    - Entrées : {{}}
+    - Sorties : arroser (oui|non|inconnu), raison, source_humidite, niveau_cuve_pct.
+
+18. proposer_pompe
+    - Utilité : Propose d'allumer ou d'éteindre la pompe. N'agit pas : l'agriculteur confirme dans l'application. Jamais d'action directe sur la pompe.
+    - Entrées : {{"action": "ON"|"OFF"}}
+    - Sorties : ui_action, ui_payload.
 
 === PRINCIPES D'ORCHESTRATION ET CHAÎNAGE INTELLIGENT DE BRIQUES (TOOL CHAINING) ===
 - Tu es le CERVEAU CENTRAL INTELLIGENT : analyse l'ENSEMBLE de la conversation (pas seulement le dernier message).
@@ -958,6 +996,8 @@ Tu disposes d'une autonomie totale pour décider quelles briques scientifiques a
   * CHAÎNAGE TERRAIN & SOL : check_smap_moisture (humidité superficielle) -> get_soil_physicochemistry (type Terss/Hamri et argile) -> analyze_terrain_srtm (pente et érosion).
   * CHAÎNAGE CLIMAT & RENDEMENT : analyze_nasa_climate_trend (NASA POWER 42 ans) -> predict_crop_yield_ai (rendement IA sous sécheresse) -> calculate_farm_custom_quantities.
   * CHAÎNAGE PATHOLOGIE & SANTÉ DU SOL : diagnose_crop_pathology (identifie les champignons dans le sol) -> compare_all_crops (trouve les cultures non-hôtes pour rupture sanitaire).
+  * CHAÎNAGE IRRIGATION : decider_irrigation (faut-il arroser ?) -> si "oui", proposer_pompe avec action "ON" pour que l'agriculteur confirme. Pour une question sur l'état de la parcelle : lire_capteurs, puis prevoir_humidite ou risque_maladies si utile.
+  * RÈGLE POMPE : n'agis JAMAIS directement sur la pompe. Utilise uniquement proposer_pompe, et l'agriculteur confirme dans l'application.
 - Choisis de 1 à 4 briques coordonnées dans l'ordre d'exécution le plus pertinent.
 
 Requête actuelle de l'agriculteur : "{message}"
@@ -971,7 +1011,10 @@ Réponds UNIQUEMENT en JSON strict (aucun texte avant/après) :
 }}
 """
 
-    brain_decision_str = call_gemini_brain(planner_prompt, is_json=True, timeout=10)
+    import time as _t
+    _t0 = _t.time()
+    brain_decision_str = call_gemini_brain(planner_prompt, is_json=True, timeout=25)
+    print(f"[DEBUG cerveau] {_t.time() - _t0:.1f}s, reponse={brain_decision_str[:400]!r}")
     tools_to_run = []
     brain_reasoning = ""
 
@@ -1145,7 +1188,13 @@ Réponds UNIQUEMENT en JSON strict (aucun texte avant/après) :
                 summary = f"Pathologie {c_type}: Rupture {res['soil_sanitation_need']} -> {res['sanitary_break_solution']}"
                 action = "SHOW_PATHOLOGY"
                 payload = res
-
+            
+            elif t_name in IOT_TOOL_NAMES:
+                params = inspect.signature(func).parameters
+                res = func(**{k: v for k, v in (t_args or {}).items() if k in params})
+                summary = json.dumps(res, ensure_ascii=False, default=str)[:600]
+                action = res.get("ui_action") or "SHOW_IOT"
+                payload = res.get("ui_payload") or res
             else:  # consult_rag_knowledge
                 q = t_args.get("query") or message
                 c = t_args.get("crop") or current_crop
@@ -1163,7 +1212,7 @@ Réponds UNIQUEMENT en JSON strict (aucun texte avant/après) :
             })
 
             # Priorité UI : SHOW_ROTATION > SHOW_FARM_TOTALS > SHOW_COMPARISON
-            if ui_action is None or action in ["SHOW_ROTATION", "SHOW_FARM_TOTALS", "SHOW_COMPARISON"]:
+            if ui_action is None or action in ["SHOW_ROTATION", "SHOW_FARM_TOTALS", "SHOW_COMPARISON", "confirmer_pompe"]:
                 ui_action = action
                 ui_payload = payload
 
