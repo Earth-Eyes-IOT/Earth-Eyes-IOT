@@ -27,6 +27,18 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
   late Future<Rendement> _rendement;
   Timer? _rafraichissement;
 
+  final _cleArrosage = GlobalKey();
+  final _cleSante = GlobalKey();
+  final _cleCapteurs = GlobalKey();
+  final _cleRecolte = GlobalKey();
+
+  void _allerA(GlobalKey cle) {
+    final ctx = cle.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOut, alignment: 0.02);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -79,6 +91,27 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
+            _EnTete(
+              titre: 'En résumé',
+              sousTitre: 'Touchez une case pour voir le détail.',
+            ),
+            _Resume(
+              irrigation: _irrigation,
+              risque: _risque,
+              anomalies: _anomalies,
+              rendement: _rendement,
+              onArrosage: () => _allerA(_cleArrosage),
+              onSante: () => _allerA(_cleSante),
+              onCapteurs: () => _allerA(_cleCapteurs),
+              onRecolte: () => _allerA(_cleRecolte),
+            ),
+            _EnTete(
+              cle: _cleArrosage,
+              icone: Icons.water_drop_outlined,
+              couleur: Couleurs.eau,
+              titre: 'Arrosage',
+              sousTitre: 'Quand arroser, et d\'où vient la mesure d\'humidité.',
+            ),
             _Section<PrevisionIrrigation>(
               future: _irrigation,
               erreur: 'Prévision d\'irrigation indisponible',
@@ -89,15 +122,36 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
               erreur: 'Comparaison satellite / terrain indisponible',
               builder: (c) => _CarteComparaison(comparaison: c),
             ),
+            _EnTete(
+              cle: _cleSante,
+              icone: Icons.eco_outlined,
+              couleur: Couleurs.ok,
+              titre: 'Santé des plantes',
+              sousTitre: 'Risque de maladies dû à l\'humidité et à la chaleur.',
+            ),
             _Section<RisqueMaladie>(
               future: _risque,
               erreur: 'Risque de maladies indisponible',
               builder: (r) => _CarteRisque(risque: r),
             ),
+            _EnTete(
+              cle: _cleCapteurs,
+              icone: Icons.sensors,
+              couleur: Couleurs.air,
+              titre: 'État des capteurs',
+              sousTitre: 'Mesures suspectes, sondes débranchées, nœuds muets.',
+            ),
             _Section<List<Anomalie>>(
               future: _anomalies,
               erreur: 'Liste des anomalies indisponible',
               builder: (a) => _CarteAnomalies(anomalies: a),
+            ),
+            _EnTete(
+              cle: _cleRecolte,
+              icone: Icons.agriculture_outlined,
+              couleur: Couleurs.terre,
+              titre: 'Récolte',
+              sousTitre: 'Rendement estimé à partir des capteurs et des données NASA.',
             ),
             _Section<Rendement>(
               future: _rendement,
@@ -107,6 +161,198 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Titre de section, avec une phrase qui dit à quoi elle sert.
+class _EnTete extends StatelessWidget {
+  final Key? cle;
+  final IconData? icone;
+  final Color? couleur;
+  final String titre;
+  final String sousTitre;
+
+  const _EnTete({this.cle, this.icone, this.couleur, required this.titre, required this.sousTitre});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      key: cle,
+      padding: const EdgeInsets.fromLTRB(2, 18, 2, 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (icone != null) ...[
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: (couleur ?? theme.colorScheme.primary).withAlpha(30), shape: BoxShape.circle),
+              child: Icon(icone, size: 19, color: couleur ?? theme.colorScheme.primary),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titre, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                Text(sousTitre, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Quatre cases qui résument l'onglet ; un toucher fait défiler jusqu'à la section.
+class _Resume extends StatelessWidget {
+  final Future<PrevisionIrrigation> irrigation;
+  final Future<RisqueMaladie> risque;
+  final Future<List<Anomalie>> anomalies;
+  final Future<Rendement> rendement;
+  final VoidCallback onArrosage;
+  final VoidCallback onSante;
+  final VoidCallback onCapteurs;
+  final VoidCallback onRecolte;
+
+  const _Resume({
+    required this.irrigation,
+    required this.risque,
+    required this.anomalies,
+    required this.rendement,
+    required this.onArrosage,
+    required this.onSante,
+    required this.onCapteurs,
+    required this.onRecolte,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final heure = DateFormat.Hm('fr_FR');
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.55,
+      children: [
+        _CaseResume<PrevisionIrrigation>(
+          future: irrigation,
+          icone: Icons.water_drop_outlined,
+          titre: 'Arrosage',
+          onTap: onArrosage,
+          contenu: (p) => p.heureProchaineIrrigation != null
+              ? ('Vers ${heure.format(p.heureProchaineIrrigation!)}', 'prochain arrosage', Couleurs.eau)
+              : ('Pas besoin', 'dans les 6 h', Couleurs.ok),
+        ),
+        _CaseResume<RisqueMaladie>(
+          future: risque,
+          icone: Icons.eco_outlined,
+          titre: 'Maladies',
+          onTap: onSante,
+          contenu: (r) => (
+            r.niveau.libelle,
+            'risque actuel',
+            switch (r.niveau) {
+              NiveauRisque.faible => Couleurs.ok,
+              NiveauRisque.moyen => Couleurs.attention,
+              NiveauRisque.eleve => Couleurs.critique,
+            },
+          ),
+        ),
+        _CaseResume<List<Anomalie>>(
+          future: anomalies,
+          icone: Icons.sensors,
+          titre: 'Capteurs',
+          onTap: onCapteurs,
+          contenu: (a) {
+            final critiques = a.where((x) => x.gravite == Gravite.critique).length;
+            if (a.isEmpty) return ('Tout va bien', 'aucune anomalie', Couleurs.ok);
+            return (
+              '${a.length} anomalie${a.length > 1 ? 's' : ''}',
+              critiques > 0 ? 'dont $critiques critique${critiques > 1 ? 's' : ''}' : 'à vérifier',
+              critiques > 0 ? Couleurs.critique : Couleurs.attention,
+            );
+          },
+        ),
+        _CaseResume<Rendement>(
+          future: rendement,
+          icone: Icons.agriculture_outlined,
+          titre: 'Récolte',
+          onTap: onRecolte,
+          contenu: (r) => ('${r.rendementQHa.toStringAsFixed(1)} q/ha', 'rendement estimé', Couleurs.terre),
+        ),
+      ],
+    );
+  }
+}
+
+class _CaseResume<T> extends StatelessWidget {
+  final Future<T> future;
+  final IconData icone;
+  final String titre;
+  final VoidCallback onTap;
+
+  /// Valeur principale, précision, couleur.
+  final (String, String, Color) Function(T) contenu;
+
+  const _CaseResume({
+    required this.future,
+    required this.icone,
+    required this.titre,
+    required this.onTap,
+    required this.contenu,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<T>(
+      future: future,
+      builder: (context, snapshot) {
+        final (valeur, precision, couleur) = snapshot.hasData
+            ? contenu(snapshot.data as T)
+            : (snapshot.hasError ? 'Indisponible' : '…', snapshot.hasError ? 'réessayez plus tard' : 'calcul en cours', Colors.grey);
+        return Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icone, size: 18, color: couleur),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(titre, style: theme.textTheme.labelLarge)),
+                      Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.outline),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(valeur,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(color: couleur, fontWeight: FontWeight.w800)),
+                      Text(precision, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -202,7 +448,9 @@ class _CarteIrrigation extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
+                _MaintenantPuis(prevision: prevision),
+                const SizedBox(height: 12),
                 Text(prevision.explication, style: theme.textTheme.bodyMedium),
                 if (prevision.pluiePrevue) ...[
                   const SizedBox(height: 4),
@@ -221,7 +469,7 @@ class _CarteIrrigation extends StatelessWidget {
           ),
         ),
         GraphiqueMesure(
-          titre: 'Humidité du sol prévue',
+          titre: 'Humidité du sol prévue (6 h)',
           unite: '%',
           couleur: Couleurs.terre,
           points: [for (final p in prevision.prevision) PointMesure(p.instant, p.humiditeSol)],
@@ -268,25 +516,21 @@ class _CarteRisque extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: risque.score,
-                minHeight: 10,
-                color: c,
-                backgroundColor: c.withAlpha(40),
-              ),
+            _Echelle(niveau: risque.niveau),
+            const SizedBox(height: 6),
+            Text(
+              'Score ${(risque.score * 100).round()} % · conditions favorables aux champignons depuis environ '
+              '${risque.heuresConditionsFavorables} h',
+              style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 4),
-            Text('Score : ${(risque.score * 100).round()} %', style: theme.textTheme.bodySmall),
             if (risque.facteurs.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('Facteurs', style: theme.textTheme.labelLarge),
+              Text('Pourquoi ce niveau', style: theme.textTheme.labelLarge),
               for (final f in risque.facteurs) _Puce(texte: f),
             ],
             if (risque.conseils.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('Conseils', style: theme.textTheme.labelLarge),
+              Text('Que faire', style: theme.textTheme.labelLarge),
               for (final conseil in risque.conseils) _Puce(texte: conseil, icone: Icons.check_circle_outline),
             ],
           ],
@@ -369,7 +613,7 @@ class _CarteAnomalies extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(_style(a.gravite).$1, color: _style(a.gravite).$2),
                 title: Text('${a.libelleType} – ${CarteNoeud.nomNoeud(a.noeud)}'),
-                subtitle: Text('${a.message}\n${format.format(a.instant)}'),
+                subtitle: Text('${a.message}\n${_conseilAnomalie(a.type)} · ${format.format(a.instant)}'),
                 isThreeLine: true,
               ),
           ],
@@ -455,11 +699,21 @@ class _CarteComparaison extends StatelessWidget {
                 '(${ecart >= 0 ? 'la parcelle est plus humide' : 'la parcelle est plus sèche'} que la moyenne régionale).',
                 style: theme.textTheme.bodyMedium,
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Le satellite donne une moyenne sur une large zone ; le capteur mesure la parcelle elle-même. '
-                'Les décisions d\'irrigation utilisent la mesure locale quand elle est récente.',
-                style: theme.textTheme.bodySmall,
+              Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 4),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                  title: Text('Pourquoi deux valeurs différentes ?', style: theme.textTheme.labelLarge),
+                  children: [
+                    Text(
+                      'Le satellite donne une moyenne sur une large zone ; le capteur mesure la parcelle elle-même. '
+                      'Les décisions d\'irrigation utilisent la mesure locale quand elle est récente.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
               ),
             ],
           ],
@@ -514,8 +768,14 @@ class _CarteRendement extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            Text('Données utilisées ($nbCapteurs venant des capteurs)', style: theme.textTheme.labelLarge),
-            const SizedBox(height: 4),
+            Theme(
+              data: theme.copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                title: Text('Voir les ${r.entrees.length} données utilisées', style: theme.textTheme.labelLarge),
+                subtitle: Text('$nbCapteurs viennent des capteurs de la maquette', style: theme.textTheme.bodySmall),
+                children: [
             for (final e in r.entrees)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
@@ -541,7 +801,9 @@ class _CarteRendement extends StatelessWidget {
                   ],
                 ),
               ),
-            const SizedBox(height: 4),
+                ],
+              ),
+            ),
             Text(
               'Modèle Random Forest existant, alimenté par les capteurs quand ils sont disponibles '
               'et par les données NASA sinon.',
@@ -551,5 +813,118 @@ class _CarteRendement extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// « Maintenant » puis « plus tard » : l'évolution prévue de l'humidité en deux chiffres.
+class _MaintenantPuis extends StatelessWidget {
+  final PrevisionIrrigation prevision;
+
+  const _MaintenantPuis({required this.prevision});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final heure = DateFormat.Hm('fr_FR');
+    final prochaine = prevision.heureProchaineIrrigation;
+    final points = prevision.prevision;
+    PointPrevision? plusTard;
+    if (prochaine != null) {
+      for (final p in points) {
+        if (!p.instant.isBefore(prochaine)) {
+          plusTard = p;
+          break;
+        }
+      }
+    }
+    plusTard ??= points.isNotEmpty ? points.last : null;
+
+    Widget etape(String titre, String valeur, Color couleur) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(color: couleur.withAlpha(22), borderRadius: BorderRadius.circular(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titre, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 2),
+                Text(valeur, style: theme.textTheme.titleLarge?.copyWith(color: couleur, fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+        );
+
+    return Row(
+      children: [
+        etape('Maintenant', '${prevision.humiditeActuelle.round()} %', Couleurs.terre),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Icon(Icons.arrow_forward, color: theme.colorScheme.outline),
+        ),
+        if (plusTard != null)
+          etape(
+            prochaine != null ? 'Vers ${heure.format(plusTard.instant)}' : 'Dans 6 h',
+            '${plusTard.humiditeSol.round()} %',
+            prochaine != null ? Couleurs.attention : Couleurs.terre,
+          ),
+      ],
+    );
+  }
+}
+
+/// Échelle Faible / Moyen / Élevé, avec le niveau actuel mis en avant.
+class _Echelle extends StatelessWidget {
+  final NiveauRisque niveau;
+
+  const _Echelle({required this.niveau});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: 'Risque de maladies : ${niveau.libelle}',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            for (final n in NiveauRisque.values) ...[
+              if (n != NiveauRisque.values.first) const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: n == niveau ? _CarteRisque.couleur(n) : _CarteRisque.couleur(n).withAlpha(28),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    n.libelle,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: n == niveau ? FontWeight.w800 : FontWeight.w600,
+                      color: n == niveau ? Colors.white : _CarteRisque.couleur(n),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Action conseillée pour chaque type d'anomalie.
+String _conseilAnomalie(String type) {
+  switch (type) {
+    case 'capteur_defaillant':
+      return 'Vérifiez le branchement de la sonde';
+    case 'valeur_aberrante':
+      return 'Contrôlez la sonde sur la maquette';
+    case 'pompe_sans_effet':
+      return 'Vérifiez le tuyau et le niveau de la cuve';
+    case 'noeud_hors_ligne':
+      return 'Vérifiez l\'alimentation et le Wi-Fi du nœud';
+    default:
+      return 'À vérifier';
   }
 }

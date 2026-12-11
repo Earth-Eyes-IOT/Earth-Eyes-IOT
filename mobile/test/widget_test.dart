@@ -129,6 +129,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.insights_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Prévisions et alertes'), findsOneWidget);
+    expect(find.text('En résumé'), findsOneWidget);
     expect(find.text('Irrigation – Nœud 1 – maquette'), findsOneWidget);
 
     // Ouverture de l'onglet Assistant et question sur les anomalies.
