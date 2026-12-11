@@ -11,7 +11,7 @@ Application Flutter (Android) de la parcelle connectée.
 | Historique (graphiques sur 1 h, 24 h, 7 j) : toucher la carte d'un nœud | ✅ |
 | Prévisions : irrigation (modèle 1), risque de maladies (modèle 2), anomalies (modèle 3) | ✅ |
 | Notifications push (Firebase) | à faire |
-| Assistant (agent IA) | à faire |
+| Assistant : chat avec l'agent IA, outils utilisés, confirmation avant de démarrer la pompe | ✅ |
 
 ## Installation
 

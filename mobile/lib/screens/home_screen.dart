@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
-import 'a_venir_screen.dart';
+import 'assistant_screen.dart';
 import 'dashboard_screen.dart';
 import 'irrigation_screen.dart';
 import 'previsions_screen.dart';
@@ -31,11 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
       DashboardScreen(api: widget.api),
       IrrigationScreen(api: widget.api),
       PrevisionsScreen(api: widget.api),
-      const AVenirScreen(
-        titre: 'Assistant',
-        description: 'Discussion avec l\'agent IA de la parcelle.',
-        icone: Icons.chat_bubble_outline,
-      ),
+      AssistantScreen(api: widget.api),
     ];
 
     return Scaffold(

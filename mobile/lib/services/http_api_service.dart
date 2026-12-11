@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../config.dart';
+import '../models/chat.dart';
 import '../models/mesure.dart';
 import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
@@ -113,6 +114,24 @@ class HttpApiService implements ApiService {
   Future<List<Anomalie>> anomalies() async {
     final liste = await _getJson('/anomalies') as List;
     return liste.map((e) => Anomalie.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique) async {
+    final r = await _client
+        .post(
+          _url('/chat'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'question': question,
+            'history': historique.map((m) => m.versHistorique()).toList(),
+            'context': {'parcelle': Config.parcelle, 'source': 'application_mobile'},
+          }),
+        )
+        // L'agent appelle plusieurs outils : la réponse peut prendre du temps.
+        .timeout(const Duration(seconds: 90));
+    _verifier(r);
+    return ReponseAgent.fromJson(jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>);
   }
 
   @override

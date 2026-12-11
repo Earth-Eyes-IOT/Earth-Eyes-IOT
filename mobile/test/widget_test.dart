@@ -88,6 +88,15 @@ void main() {
     expect(find.text('Prévisions et alertes'), findsOneWidget);
     expect(find.text('Irrigation – Nœud 1 – maquette'), findsOneWidget);
 
+    // Ouverture de l'onglet Assistant et question sur les anomalies.
+    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('Assistant de la parcelle'), findsOneWidget);
+    await tester.tap(find.text('Y a-t-il des anomalies ?'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('anomalie(s) détectée(s)'), findsOneWidget);
+
     // Retire l'application pour arrêter les minuteurs de la simulation.
     await tester.pumpWidget(const SizedBox());
   });

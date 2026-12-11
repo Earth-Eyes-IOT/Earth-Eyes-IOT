@@ -1,4 +1,5 @@
 import '../config.dart';
+import '../models/chat.dart';
 import '../models/mesure.dart';
 import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
@@ -31,6 +32,9 @@ abstract class ApiService {
 
   /// Anomalies détectées par la passerelle (modèle 3).
   Future<List<Anomalie>> anomalies();
+
+  /// Envoie une question à l'agent IA, avec l'historique de la conversation.
+  Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique);
 
   void fermer();
 

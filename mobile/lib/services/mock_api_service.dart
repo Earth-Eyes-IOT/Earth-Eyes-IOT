@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../config.dart';
+import '../models/chat.dart';
 import '../models/mesure.dart';
 import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
@@ -218,6 +219,95 @@ class MockApiService implements ApiService {
         instant: maintenant.subtract(const Duration(hours: 3)),
       ),
     ];
+  }
+
+  @override
+  Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique) async {
+    await Future.delayed(const Duration(milliseconds: 900));
+    final q = question.toLowerCase();
+    bool contient(List<String> mots) => mots.any(q.contains);
+
+    if (contient(['démarre', 'demarre', 'allume', 'lance', 'active']) && contient(['pompe', 'irrigation', 'arros'])) {
+      return const ReponseAgent(
+        texte: 'Je peux démarrer la pompe de la maquette. Confirmez-vous le démarrage de l\'irrigation ?',
+        outils: [OutilExecute(nom: 'commander_pompe', libelle: 'Commande de la pompe', resume: 'En attente de confirmation')],
+        action: 'confirmer_pompe',
+        donneesAction: {'action': 'ON'},
+      );
+    }
+    if (contient(['arros', 'irrig', 'eau'])) {
+      final p = await previsionIrrigation();
+      final m = _dernieres['noeud1'];
+      return ReponseAgent(
+        texte: '**Humidité du sol actuelle : ${p.humiditeActuelle.toStringAsFixed(1)} %** (capteurs de la maquette).\n\n'
+            '${p.explication}\n\n'
+            '${p.irrigationRecommandee ? '**Conseil : prévoir une irrigation de ${p.dureeMinutes} min.**' : '**Conseil : pas besoin d\'arroser pour le moment.**'}'
+            '${m?.niveauCuvePct != null ? '\n\nNiveau de la cuve : ${m!.niveauCuvePct!.round()} %.' : ''}',
+        outils: const [
+          OutilExecute(nom: 'lire_capteurs', libelle: 'Lecture des capteurs'),
+          OutilExecute(nom: 'prevoir_humidite_sol', libelle: 'Prévision de l\'humidité du sol'),
+          OutilExecute(nom: 'decider_irrigation', libelle: 'Décision d\'irrigation'),
+        ],
+      );
+    }
+    if (contient(['maladie', 'champignon', 'risque', 'feuille'])) {
+      final r = await risqueMaladie();
+      return ReponseAgent(
+        texte: '**Risque de maladies : ${r.niveau.libelle.toLowerCase()}** (score ${(r.score * 100).round()} %).\n\n'
+            '${r.facteurs.map((f) => '- $f').join('\n')}\n\n**Conseils :**\n${r.conseils.map((c) => '- $c').join('\n')}',
+        outils: const [
+          OutilExecute(nom: 'lire_capteurs', libelle: 'Lecture des capteurs'),
+          OutilExecute(nom: 'evaluer_risque_maladies', libelle: 'Évaluation du risque de maladies'),
+        ],
+      );
+    }
+    if (contient(['anomal', 'panne', 'problème', 'probleme', 'défaill'])) {
+      final a = await anomalies();
+      return ReponseAgent(
+        texte: a.isEmpty
+            ? '**Aucune anomalie détectée.** Tous les capteurs fonctionnent normalement.'
+            : '**${a.length} anomalie(s) détectée(s) :**\n${a.map((x) => '- **${x.libelleType}** : ${x.message}').join('\n')}',
+        outils: const [OutilExecute(nom: 'detecter_anomalies', libelle: 'Détection d\'anomalies')],
+      );
+    }
+    if (contient(['smap', 'satellite', 'nasa'])) {
+      final capteur = _sol['noeud1']!;
+      const smap = 18.2;
+      return ReponseAgent(
+        texte: '**Comparaison satellite / terrain :**\n'
+            '- Capteurs de la maquette : ${capteur.toStringAsFixed(1)} %\n'
+            '- NASA SMAP (maille de 9 km) : $smap %\n\n'
+            'Écart de ${(capteur - smap).abs().toStringAsFixed(1)} points : le satellite donne une moyenne régionale, '
+            'le capteur mesure la parcelle elle-même. Pour décider d\'irriguer, la mesure locale est prioritaire.',
+        outils: const [
+          OutilExecute(nom: 'lire_capteurs', libelle: 'Lecture des capteurs'),
+          OutilExecute(nom: 'check_smap_moisture', libelle: 'Humidité NASA SMAP'),
+        ],
+      );
+    }
+    if (contient(['capteur', 'mesure', 'température', 'temperature', 'humidité', 'humidite', 'état', 'etat'])) {
+      final lignes = _dernieres.values.map((m) {
+        final enLigne = DateTime.now().difference(m.timestamp) < Config.delaiHorsLigne;
+        return '- **${m.noeud}** (${enLigne ? 'en ligne' : 'hors ligne'}) : sol ${m.humiditeSolMoyenne?.toStringAsFixed(1) ?? '—'} %, '
+            'air ${m.temperatureAir?.toStringAsFixed(1) ?? '—'} °C et ${m.humiditeAir?.round() ?? '—'} %';
+      }).join('\n');
+      return ReponseAgent(
+        texte: '**Dernières mesures :**\n$lignes',
+        outils: const [
+          OutilExecute(nom: 'lire_capteurs', libelle: 'Lecture des capteurs'),
+          OutilExecute(nom: 'etat_reseau', libelle: 'État du réseau'),
+        ],
+      );
+    }
+    return const ReponseAgent(
+      texte: 'Je suis l\'assistant de la parcelle connectée. Je peux vous aider à :\n'
+          '- savoir s\'il faut **arroser**\n'
+          '- évaluer le **risque de maladies**\n'
+          '- vérifier les **capteurs** et les **anomalies**\n'
+          '- comparer les capteurs avec le **satellite SMAP**\n'
+          '- **démarrer la pompe** (avec votre confirmation)',
+      outils: [OutilExecute(nom: 'consult_rag_knowledge', libelle: 'Base de connaissances agronomiques')],
+    );
   }
 
   @override

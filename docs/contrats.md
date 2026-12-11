@@ -117,3 +117,39 @@ Proposition à valider avec Fatima Zahra. Les dates sont en UTC (ISO 8601).
 
 `type` : `capteur_defaillant`, `valeur_aberrante`, `pompe_sans_effet` ou `noeud_hors_ligne`.
 `gravite` : `info`, `alerte` ou `critique`. Liste vide s'il n'y a aucune anomalie.
+
+## 6. Chat avec l'agent : `POST /chat`
+
+Format déjà utilisé par le serveur EarthEyes, conservé tel quel.
+
+Requête :
+
+```json
+{
+  "question": "Est-ce que je dois arroser ?",
+  "history": [
+    {"role": "user", "content": "Bonjour"},
+    {"role": "assistant", "content": "Bonjour, que puis-je faire pour vous ?"}
+  ],
+  "context": {"parcelle": "p1", "source": "application_mobile"}
+}
+```
+
+Réponse :
+
+```json
+{
+  "status": "success",
+  "response": "**Humidité du sol : 27 %.** Pas besoin d'arroser pour le moment.",
+  "tools_executed": [
+    {"tool_name": "decider_irrigation", "label": "Décision d'irrigation", "status": "success", "summary": "Seuil non atteint"}
+  ],
+  "ui_action": null,
+  "ui_payload": null
+}
+```
+
+- `response` peut contenir du **gras** (`**texte**`) et des listes (`- élément`), affichés par l'application.
+- Pour démarrer ou arrêter la pompe, l'agent **ne commande jamais directement** : il renvoie
+  `"ui_action": "confirmer_pompe"` et `"ui_payload": {"action": "ON"}` (ou `"OFF"`).
+  L'application affiche alors les boutons Confirmer / Annuler, et c'est elle qui appelle `POST /pump`.
