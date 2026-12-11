@@ -1,4 +1,4 @@
-/// Réglages de l'irrigation envoyés à POST /settings/thresholds.
+/// Réglages de l'irrigation : GET et POST /settings/thresholds (docs/contrats.md, section 3).
 class ReglagesIrrigation {
   final bool modeAutomatique;
 
@@ -22,9 +22,15 @@ class ReglagesIrrigation {
     );
   }
 
+  factory ReglagesIrrigation.fromJson(Map<String, dynamic> json) => ReglagesIrrigation(
+        modeAutomatique: (json['mode_auto'] ?? true) as bool,
+        seuilBas: ((json['seuil_min'] ?? 30) as num).toDouble(),
+        seuilHaut: ((json['seuil_max'] ?? 60) as num).toDouble(),
+      );
+
   Map<String, dynamic> toJson() => {
-        'mode_automatique': modeAutomatique,
-        'seuil_bas': seuilBas,
-        'seuil_haut': seuilHaut,
+        'mode_auto': modeAutomatique,
+        'seuil_min': seuilBas,
+        'seuil_max': seuilHaut,
       };
 }

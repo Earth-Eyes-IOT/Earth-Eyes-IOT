@@ -6,6 +6,7 @@ import 'package:earth_eyes_iot/config.dart';
 import 'package:earth_eyes_iot/main.dart';
 import 'package:earth_eyes_iot/models/mesure.dart';
 import 'package:earth_eyes_iot/models/previsions.dart';
+import 'package:earth_eyes_iot/models/reglages_irrigation.dart';
 import 'package:earth_eyes_iot/services/mock_api_service.dart';
 
 void main() {
@@ -69,6 +70,14 @@ void main() {
     });
     expect(p.heureProchaineIrrigation, isNull);
     expect(p.prevision.single.humiditeSol, 31.8);
+  });
+
+  test('Les réglages utilisent les noms de champs du serveur', () {
+    const r = ReglagesIrrigation(modeAutomatique: false, seuilBas: 25, seuilHaut: 40);
+    expect(r.toJson(), {'mode_auto': false, 'seuil_min': 25.0, 'seuil_max': 40.0});
+    final lu = ReglagesIrrigation.fromJson({'seuil_min': 25.0, 'seuil_max': 40.0, 'mode_auto': true});
+    expect(lu.seuilBas, 25);
+    expect(lu.modeAutomatique, isTrue);
   });
 
   test('Les adresses du serveur sont normalisées', () {

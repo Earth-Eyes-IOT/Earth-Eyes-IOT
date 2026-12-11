@@ -47,9 +47,28 @@ Unités : humidités en %, température en °C, `pluie` entre 0 (sec) et 1 (trè
 | GET | `/weather/forecast` | Prévision météo (Open-Meteo) |
 | GET | `/disease-risk` | Risque de maladies (modèle 2) |
 | GET | `/anomalies` | Anomalies détectées (modèle 3) |
-| POST | `/settings/thresholds` | Seuils d'irrigation et mode automatique |
+| GET / POST | `/settings/thresholds` | Seuils d'irrigation et mode automatique (corps ci-dessous) |
 | POST | `/chat` | Question à l'agent IA |
 | WS | `/ws/live` | Mesures en temps réel (même format JSON qu'en MQTT) |
+
+### Précisions validées (choix du backend)
+
+**`/settings/thresholds`** : même corps en lecture (GET) et en écriture (POST). En POST, un champ absent n'est pas modifié.
+
+```json
+{"seuil_min": 25.0, "seuil_max": 40.0, "mode_auto": true}
+```
+
+**`/nodes`** : une entrée par nœud ; `en_ligne` est faux si le nœud a envoyé `offline` ou si sa dernière mesure date de plus de 60 s.
+
+```json
+[{"noeud": "noeud1", "en_ligne": true, "statut": "online", "derniere_mesure_il_y_a_s": 4,
+  "derniere_mesure": {"noeud": "noeud1", "humidite_sol_1": 31.2, "timestamp": "2026-12-11T15:30:00Z"}}]
+```
+
+**`/predictions/irrigation`** : paramètre optionnel `?noeud=` ; sans paramètre, `noeud1` (la maquette).
+
+**`/sensors/latest`** : une liste de mesures (une par nœud). L'application accepte aussi un objet indexé par nœud.
 
 ## 4. Adressage
 
