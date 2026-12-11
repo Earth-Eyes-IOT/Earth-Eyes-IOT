@@ -60,7 +60,11 @@ class NotificationService {
       FirebaseMessaging.onBackgroundMessage(_messageEnArrierePlan);
       final fcm = FirebaseMessaging.instance;
       await fcm.requestPermission();
-      await fcm.subscribeToTopic(sujet);
+      // L'abonnement passe par le réseau : on ne l'attend pas indéfiniment.
+      fcm.subscribeToTopic(sujet).timeout(const Duration(seconds: 20)).then(
+            (_) => debugPrint('Abonné au sujet $sujet'),
+            onError: (Object e) => debugPrint('Abonnement au sujet impossible : $e'),
+          );
       // Application ouverte : Android n'affiche rien tout seul, on affiche une notification locale.
       _abonnements.add(FirebaseMessaging.onMessage.listen((message) {
         final n = message.notification;

@@ -10,16 +10,14 @@ Future<void> main() async {
   await initializeDateFormatting('fr_FR');
   final api = ApiService.creer();
 
-  // Notifications (Android uniquement) : push Firebase + alertes locales.
-  final notifications = NotificationService();
-  try {
-    await notifications.initialiser();
-    notifications.surveiller(api);
-  } catch (e) {
-    debugPrint('Notifications désactivées : $e');
-  }
-
+  // L'interface s'affiche tout de suite ; les notifications s'initialisent ensuite,
+  // pour ne jamais bloquer l'ouverture de l'application (réseau lent, Firebase absent…).
   runApp(EarthEyesApp(api: api));
+
+  final notifications = NotificationService();
+  notifications.initialiser().then((_) => notifications.surveiller(api)).catchError((Object e) {
+    debugPrint('Notifications désactivées : $e');
+  });
 }
 
 class EarthEyesApp extends StatelessWidget {
