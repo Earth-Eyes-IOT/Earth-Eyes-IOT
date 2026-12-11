@@ -29,6 +29,12 @@ app = FastAPI(
 
 # Nous utilisons Form pour recevoir à la fois le fichier image et les données textuelles/numériques.
 # FastAPI gère facilement la réception multipart/form-data.
+from fastapi.middleware.cors import CORSMiddleware
+import db, iot
+
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+db.init()
+app.include_router(iot.router)
 
 @app.post("/predict")
 async def predict(

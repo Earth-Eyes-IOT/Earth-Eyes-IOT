@@ -1,0 +1,137 @@
+import json, os
+from datetime import datetime, timezone
+from typing import Optional
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, HTTPException
+from pydantic import BaseModel
+import db
+from openmeteo_weather import prevision
+
+router = APIRouter()
+LAT, LON = float(os.getenv("FARM_LAT", "33.89")), float(os.getenv("FARM_LON", "-5.55"))
+
+class Mesure(BaseModel):          # un champ absent = le nœud n'a pas ce capteur
+    noeud: str
+    parcelle: str = "p1"
+    humidite_sol_1: Optional[float] = None
+    humidite_sol_2: Optional[float] = None
+    temperature_air: Optional[float] = None
+    humidite_air: Optional[float] = None
+    pluie: Optional[float] = None
+    niveau_cuve_pct: Optional[float] = None
+    pompe: Optional[str] = None
+    timestamp: Optional[str] = None
+
+class Statut(BaseModel):
+    noeud: str
+    statut: str
+
+class Pompe(BaseModel):
+    action: str
+    parcelle: str = "p1"
+
+class Seuils(BaseModel):
+    seuil_min: Optional[float] = None
+    seuil_max: Optional[float] = None
+    mode_auto: Optional[bool] = None
+
+class Manager:
+    def __init__(self): self.conns = set()
+    async def connect(self, ws): await ws.accept(); self.conns.add(ws)
+    def disconnect(self, ws): self.conns.discard(ws)
+    async def broadcast(self, data):
+        for ws in list(self.conns):
+            try: await ws.send_json(data)
+            except Exception: self.disconnect(ws)
+manager = Manager()
+
+def _out(r):                      # format du contrat : timestamp, sans id
+    r = dict(r); r["timestamp"] = r.pop("ts", None); r.pop("id", None)
+    return r
+
+def _age_s(ts):
+    t = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    return (datetime.now(timezone.utc) - t).total_seconds()
+
+def publier_pompe(action, parcelle="p1"):
+    try:
+        import paho.mqtt.client as mqtt
+        c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        c.username_pw_set(os.getenv("MQTT_USER", "gateway"), os.getenv("MQTT_PASS", ""))
+        c.connect(os.getenv("MQTT_HOST", "localhost"), 1883, 5)
+        c.loop_start()
+        info = c.publish(f"ferme/{parcelle}/pompe/cmd", json.dumps({"action": action}), qos=1)
+        info.wait_for_publish(3)
+        c.loop_stop(); c.disconnect()
+        return True
+    except Exception:
+        return False
+
+@router.post("/sensors")
+async def post_sensor(m: Mesure):
+    d = m.model_dump()
+    d["timestamp"] = d["timestamp"] or db.now_iso()
+    db.insert_mesure(d)
+    await manager.broadcast(d)    # même JSON qu'en MQTT
+    return {"ok": True}
+
+@router.post("/nodes/statut")      # utilisé par le pont (Last Will)
+def post_statut(s: Statut):
+    db.set_statut(s.noeud, s.statut)
+    return {"ok": True}
+
+@router.get("/sensors/latest")
+def sensors_latest(noeud: Optional[str] = None):
+    return [_out(m) for m in db.latest(noeud)]
+
+@router.get("/sensors/history")
+def sensors_history(noeud: Optional[str] = None, debut: Optional[str] = None,
+                    fin: Optional[str] = None, limit: int = 5000):
+    return [_out(m) for m in db.history(noeud, debut, limit, fin)]
+
+@router.get("/nodes")
+def nodes():
+    st, out = db.get_statuts(), []
+    for m in db.latest():
+        m = _out(m); age = _age_s(m["timestamp"])
+        out.append({"noeud": m["noeud"], "en_ligne": st.get(m["noeud"]) != "offline" and age < 60,
+                    "statut": st.get(m["noeud"], "inconnu"), "derniere_mesure_il_y_a_s": round(age),
+                    "derniere_mesure": m})
+    return out
+
+@router.post("/pump")
+def pump(p: Pompe):
+    if p.action not in ("ON", "OFF"):
+        raise HTTPException(400, "action doit être ON ou OFF")
+    db.log_pompe(p.action, "app", p.parcelle)
+    return {"ok": True, "action": p.action, "mqtt": publier_pompe(p.action, p.parcelle)}
+
+def _seuils():
+    r = db.get_reglages()
+    return {"seuil_min": float(r["seuil_min"]), "seuil_max": float(r["seuil_max"]),
+            "mode_auto": r["mode_auto"] == "true"}
+
+@router.get("/settings/thresholds")
+def get_seuils(): return _seuils()
+
+@router.post("/settings/thresholds")
+def post_seuils(s: Seuils):
+    for k, v in s.model_dump(exclude_none=True).items():
+        db.set_reglage(k, str(v).lower() if isinstance(v, bool) else v)
+    return _seuils()
+
+@router.get("/weather/forecast")
+def weather(jours: int = 3):
+    try: return prevision(LAT, LON, jours)
+    except Exception as e: raise HTTPException(502, f"Open-Meteo indisponible : {e}")
+
+@router.get("/anomalies")
+def anomalies(limit: int = 50):
+    return db.list_anomalies(limit)
+
+@router.websocket("/ws/live")
+async def ws_live(ws: WebSocket):
+    await manager.connect(ws)
+    try:
+        while True: await ws.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(ws)
