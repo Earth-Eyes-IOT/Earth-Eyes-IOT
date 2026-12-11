@@ -7,7 +7,7 @@ JOURS, rows = 14, []
 debut = datetime.now(timezone.utc) - timedelta(days=JOURS)
 for n in ["noeud2", "noeud3"]:
     sol, cuve, pompe = random.uniform(30, 40), 90.0, "OFF"
-    for i in range(JOURS * 24 * 60):               # 1 mesure par minute
+    for i in range(JOURS * 24 * 60):
         t = debut + timedelta(minutes=i)
         h = t.hour + t.minute / 60
         temp = 18 + 8 * math.sin((h - 9) / 24 * 2 * math.pi) + random.gauss(0, .4)

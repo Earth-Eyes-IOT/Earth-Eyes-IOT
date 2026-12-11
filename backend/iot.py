@@ -1,10 +1,12 @@
 import json, os
-from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
 import db
-from openmeteo_weather import prevision
+from datetime import datetime, timezone, timedelta
+from openmeteo_weather import prevision, pluie_prevue_mm
+from ml import moisture, disease, anomaly
+
 
 router = APIRouter()
 LAT, LON = float(os.getenv("FARM_LAT", "33.89")), float(os.getenv("FARM_LON", "-5.55"))
@@ -127,6 +129,46 @@ def weather(jours: int = 3):
 @router.get("/anomalies")
 def anomalies(limit: int = 50):
     return db.list_anomalies(limit)
+
+
+
+ISO = "%Y-%m-%dT%H:%M:%SZ"
+
+@router.get("/predictions/irrigation")
+def pred_irrigation(noeud: str = "noeud2"):
+    try: p = moisture.predire(noeud)
+    except RuntimeError as e: raise HTTPException(503, str(e))
+    now = datetime.now(timezone.utc)
+    act, prevu = p["humidite_actuelle"], p[f"humidite_prevue_{moisture.HORIZON}min"]
+    pente = (prevu - act) / moisture.HORIZON
+    seuil = _seuils()["seuil_min"]
+    try: pluie = pluie_prevue_mm(LAT, LON, 1) >= 5
+    except Exception: pluie = False
+    mins = p["prochaine_irrigation_dans_min"]
+    if act <= seuil: heure = now
+    elif mins is not None: heure = now + timedelta(minutes=mins)
+    else: heure = None
+    reco = heure is not None and (heure - now) <= timedelta(hours=2) and not pluie
+    if heure is None: expl = f"Le sol restera au-dessus du seuil de {seuil:.0f} %."
+    elif pluie: expl = "De la pluie est prévue : pas d'irrigation nécessaire."
+    else: expl = f"Le sol est ou sera sous le seuil de {seuil:.0f} % vers {heure.strftime('%H h %M')} (UTC) et aucune pluie n'est prévue."
+    return {"noeud": noeud, "humidite_actuelle": act,
+            "prevision": [{"timestamp": (now + timedelta(minutes=k)).strftime(ISO),
+                           "humidite_sol": round(act + pente * k, 1)} for k in (30, 60, 90)],
+            "irrigation_recommandee": reco,
+            "heure_prochaine_irrigation": heure.strftime(ISO) if heure else None,
+            "duree_minutes": 5, "pluie_prevue": pluie, "explication": expl,
+            "genere_le": now.strftime(ISO)}
+
+@router.get("/disease-risk")
+def disease_risk(noeud: Optional[str] = None):
+    return disease.risque(noeud)
+
+@router.post("/anomalies/detect")
+def a_detect():
+    try: return anomaly.detecter()
+    except FileNotFoundError: raise HTTPException(503, "Modèle absent : lance python -m ml.train")
+
 
 @router.websocket("/ws/live")
 async def ws_live(ws: WebSocket):
