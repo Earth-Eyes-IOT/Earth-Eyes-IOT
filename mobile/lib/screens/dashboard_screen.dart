@@ -48,6 +48,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Timer? _rafraichissement;
   String? _erreur;
   bool _chargement = true;
+  final _cleNoeuds = GlobalKey();
+
+  void _allerAuxNoeuds() {
+    final ctx = _cleNoeuds.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+    }
+  }
 
   @override
   void initState() {
@@ -135,7 +143,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Ma parcelle'),
         actions: [
-          if (noeuds.isNotEmpty) _PastilleReseau(enLigne: enLigne, total: noeuds.length),
+          if (noeuds.isNotEmpty) _PastilleReseau(enLigne: enLigne, total: noeuds.length, onTap: _allerAuxNoeuds),
           IconButton(
             tooltip: 'Réglages',
             icon: const Icon(Icons.settings_outlined),
@@ -150,8 +158,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onRefresh: _charger,
         child: _chargement
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
+            // Page construite en entier pour que la pastille puisse faire défiler jusqu'aux nœuds.
+            : SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (Config.donneesSimulees)
                     Padding(
@@ -176,8 +188,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 12),
                   _Pastilles(risque: _risque, anomalies: _anomalies, onOuvrir: () => widget.onOuvrirOnglet?.call(2)),
                   const SizedBox(height: 12),
-                  _ListeNoeuds(mesures: _mesures, onOuvrir: _ouvrirHistorique),
+                  _ListeNoeuds(key: _cleNoeuds, mesures: _mesures, onOuvrir: _ouvrirHistorique),
                 ],
+                ),
               ),
       ),
     );
@@ -187,26 +200,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
 class _PastilleReseau extends StatelessWidget {
   final int enLigne;
   final int total;
+  final VoidCallback onTap;
 
-  const _PastilleReseau({required this.enLigne, required this.total});
+  const _PastilleReseau({required this.enLigne, required this.total, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final tousEnLigne = enLigne == total;
-    final couleur = tousEnLigne ? Couleurs.ok : Couleurs.critique;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: couleur.withAlpha(28), borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: couleur, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(
-            '$enLigne / $total en ligne',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: couleur),
+    final deconnectes = total - enLigne;
+    final couleur = deconnectes == 0 ? Couleurs.ok : Couleurs.critique;
+    final texte = deconnectes == 0
+        ? '$enLigne capteur${enLigne > 1 ? 's' : ''} connecté${enLigne > 1 ? 's' : ''}'
+        : '$deconnectes capteur${deconnectes > 1 ? 's' : ''} déconnecté${deconnectes > 1 ? 's' : ''}';
+    return Tooltip(
+      message: 'Voir l\'état de chaque nœud de capteurs',
+      child: Material(
+        color: couleur.withAlpha(28),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(deconnectes == 0 ? Icons.sensors : Icons.sensors_off, size: 16, color: couleur),
+                  const SizedBox(width: 6),
+                  Text(texte, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: couleur)),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -584,7 +611,7 @@ class _ListeNoeuds extends StatelessWidget {
   final Map<String, Mesure> mesures;
   final ValueChanged<String> onOuvrir;
 
-  const _ListeNoeuds({required this.mesures, required this.onOuvrir});
+  const _ListeNoeuds({super.key, required this.mesures, required this.onOuvrir});
 
   @override
   Widget build(BuildContext context) {
@@ -600,7 +627,16 @@ class _ListeNoeuds extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-            child: Text('Nœuds', style: theme.textTheme.titleMedium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nœuds de capteurs', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text('Chaque nœud envoie ses mesures toutes les quelques secondes. '
+                    'Il passe hors ligne s\'il n\'envoie plus rien pendant 30 s.',
+                    style: theme.textTheme.bodySmall),
+              ],
+            ),
           ),
           for (final n in noeuds)
             Builder(builder: (context) {
