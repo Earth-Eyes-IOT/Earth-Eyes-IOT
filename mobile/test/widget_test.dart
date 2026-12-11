@@ -7,9 +7,11 @@ import 'package:earth_eyes_iot/main.dart';
 import 'package:earth_eyes_iot/models/mesure.dart';
 import 'package:earth_eyes_iot/models/previsions.dart';
 import 'package:earth_eyes_iot/services/mock_api_service.dart';
+import 'package:earth_eyes_iot/theme.dart';
 
 void main() {
   setUpAll(() async {
+    utiliserFigtree = false;
     await initializeDateFormatting('fr_FR');
   });
 
@@ -107,8 +109,9 @@ void main() {
     await tester.pumpWidget(EarthEyesApp(api: MockApiService()));
     await tester.pump();
 
-    expect(find.text('Capteurs en direct'), findsOneWidget);
-    expect(find.text('Nœud 1 – maquette'), findsOneWidget);
+    expect(find.text('Ma parcelle'), findsOneWidget);
+    expect(find.text('Arroser maintenant'), findsOneWidget);
+    expect(find.text('Humidité air'), findsOneWidget);
 
     // Ouverture de l'onglet Irrigation.
     await tester.tap(find.byIcon(Icons.water_drop_outlined));

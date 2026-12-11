@@ -18,6 +18,7 @@ enum _EtatTest { aucun, enCours, reussi, echoue }
 
 class _ReglagesScreenState extends State<ReglagesScreen> {
   late bool _simulation = Config.donneesSimulees;
+  late ThemeMode _apparence = Config.theme;
   late final _adresse = TextEditingController(text: Config.apiBaseUrl);
   _EtatTest _test = _EtatTest.aucun;
   String _messageTest = '';
@@ -54,7 +55,7 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
   }
 
   Future<void> _enregistrer() async {
-    await Config.enregistrer(simulation: _simulation, adresse: _adresse.text);
+    await Config.enregistrer(simulation: _simulation, adresse: _adresse.text, apparence: _apparence);
     if (!mounted) return;
     Navigator.of(context).pop();
     widget.onEnregistre();
@@ -139,6 +140,31 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
           ),
           const SizedBox(height: 8),
           Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Apparence', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(value: ThemeMode.light, label: Text('Clair'), icon: Icon(Icons.light_mode_outlined)),
+                        ButtonSegment(value: ThemeMode.dark, label: Text('Sombre'), icon: Icon(Icons.dark_mode_outlined)),
+                        ButtonSegment(value: ThemeMode.system, label: Text('Téléphone'), icon: Icon(Icons.phone_android)),
+                      ],
+                      selected: {_apparence},
+                      onSelectionChanged: (s) => setState(() => _apparence = s.first),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
             child: ListTile(
               leading: const Icon(Icons.notifications_active_outlined),
               title: const Text('Notifications'),
@@ -149,7 +175,7 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
           FilledButton.icon(
             onPressed: _enregistrer,
             icon: const Icon(Icons.save),
-            label: const Text('Enregistrer et reconnecter'),
+            label: const Text('Enregistrer'),
           ),
         ],
       ),

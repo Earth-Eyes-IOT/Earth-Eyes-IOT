@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'config.dart';
+import 'theme.dart';
 import 'screens/home_screen.dart';
 import 'services/api_service.dart';
 import 'services/notification_service.dart';
@@ -44,18 +45,12 @@ class _EarthEyesAppState extends State<EarthEyesApp> {
 
   @override
   Widget build(BuildContext context) {
-    const vert = Color(0xFF1F6F4A);
     return MaterialApp(
       title: 'Earth-Eyes IoT',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: vert),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: vert, brightness: Brightness.dark),
-        useMaterial3: true,
-      ),
+      theme: themeClair(),
+      darkTheme: themeSombre(),
+      themeMode: Config.theme,
       // La clé force la reconstruction de tous les écrans avec la nouvelle connexion ;
       // l'ancien HomeScreen ferme l'ancienne connexion en disparaissant.
       home: HomeScreen(key: ObjectKey(_api), api: _api, onReglagesModifies: _reconnecter),
