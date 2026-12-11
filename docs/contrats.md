@@ -58,3 +58,62 @@ VLAN 30 mobiles `192.168.30.0/24`, VLAN 99 administration.
 
 **Maquette réelle** : Raspberry Pi, PC serveur et téléphone sur le même routeur Wi-Fi (2,4 GHz),
 avec une adresse fixe pour le Pi et pour le PC serveur.
+
+## 5. Réponses des endpoints de prévision
+
+Proposition à valider avec Fatima Zahra. Les dates sont en UTC (ISO 8601).
+
+### `GET /predictions/irrigation` (modèle 1)
+
+```json
+{
+  "noeud": "noeud1",
+  "humidite_actuelle": 32.5,
+  "prevision": [
+    {"timestamp": "2026-12-11T16:00:00Z", "humidite_sol": 31.8},
+    {"timestamp": "2026-12-11T16:30:00Z", "humidite_sol": 30.9}
+  ],
+  "irrigation_recommandee": true,
+  "heure_prochaine_irrigation": "2026-12-11T17:30:00Z",
+  "duree_minutes": 5,
+  "pluie_prevue": false,
+  "explication": "Le sol passera sous le seuil de 30 % vers 17 h 30 et aucune pluie n'est prévue.",
+  "genere_le": "2026-12-11T15:30:00Z"
+}
+```
+
+`heure_prochaine_irrigation` vaut `null` si aucune irrigation n'est nécessaire dans la période prévue.
+
+### `GET /disease-risk` (modèle 2)
+
+```json
+{
+  "niveau": "moyen",
+  "score": 0.55,
+  "heures_conditions_favorables": 4,
+  "facteurs": ["Humidité de l'air supérieure à 85 % depuis 4 h", "Température entre 15 et 25 °C"],
+  "conseils": ["Éviter d'irriguer le soir", "Surveiller l'apparition de taches sur les feuilles"],
+  "genere_le": "2026-12-11T15:30:00Z"
+}
+```
+
+`niveau` : `faible`, `moyen` ou `eleve`. `score` : entre 0 et 1.
+
+### `GET /anomalies` (modèle 3)
+
+```json
+[
+  {
+    "id": "a-42",
+    "noeud": "noeud1",
+    "type": "valeur_aberrante",
+    "capteur": "humidite_sol_2",
+    "message": "Humidité du sol 2 passée de 35 % à 0 % en 3 secondes : sonde débranchée ?",
+    "gravite": "alerte",
+    "timestamp": "2026-12-11T15:28:00Z"
+  }
+]
+```
+
+`type` : `capteur_defaillant`, `valeur_aberrante`, `pompe_sans_effet` ou `noeud_hors_ligne`.
+`gravite` : `info`, `alerte` ou `critique`. Liste vide s'il n'y a aucune anomalie.

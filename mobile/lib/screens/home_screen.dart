@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import 'a_venir_screen.dart';
 import 'dashboard_screen.dart';
 import 'irrigation_screen.dart';
+import 'previsions_screen.dart';
 
 /// Écran principal avec la barre de navigation du bas.
 class HomeScreen extends StatefulWidget {
@@ -29,11 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = [
       DashboardScreen(api: widget.api),
       IrrigationScreen(api: widget.api),
-      const AVenirScreen(
-        titre: 'Prévisions et alertes',
-        description: 'Prévision d\'irrigation, risque de maladies et anomalies détectées.',
-        icone: Icons.insights,
-      ),
+      PrevisionsScreen(api: widget.api),
       const AVenirScreen(
         titre: 'Assistant',
         description: 'Discussion avec l\'agent IA de la parcelle.',

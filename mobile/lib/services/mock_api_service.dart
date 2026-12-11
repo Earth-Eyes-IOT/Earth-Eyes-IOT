@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../config.dart';
 import '../models/mesure.dart';
+import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
 import 'api_service.dart';
 
@@ -18,6 +19,7 @@ class MockApiService implements ApiService {
 
   final Map<String, double> _sol = {'noeud1': 42, 'noeud2': 35, 'noeud3': 50};
   double _cuve = 80;
+  int _ticks = 0;
 
   MockApiService() {
     for (final noeud in _sol.keys) {
@@ -29,6 +31,7 @@ class MockApiService implements ApiService {
   double _bruit(double amplitude) => (_aleatoire.nextDouble() - 0.5) * 2 * amplitude;
 
   void _tick() {
+    _ticks++;
     for (final noeud in _sol.keys) {
       var h = _sol[noeud]!;
       h += _pompe && noeud == 'noeud1' ? 2.5 : -0.4 + _bruit(0.2);
@@ -55,7 +58,7 @@ class MockApiService implements ApiService {
       humiditeSol1: double.parse((h + _bruit(1)).toStringAsFixed(1)),
       humiditeSol2: double.parse((h + 4 + _bruit(1)).toStringAsFixed(1)),
       temperatureAir: double.parse((23 + _bruit(1.5)).toStringAsFixed(1)),
-      humiditeAir: double.parse((55 + _bruit(5)).toStringAsFixed(0)),
+      humiditeAir: double.parse(_humiditeAir().toStringAsFixed(0)),
       pluie: 0,
       niveauCuvePct: noeud == 'noeud1' ? double.parse(_cuve.toStringAsFixed(0)) : null,
       pompe: noeud == 'noeud1' && _pompe ? 'ON' : 'OFF',
@@ -103,6 +106,118 @@ class MockApiService implements ApiService {
   @override
   Future<void> enregistrerReglages(ReglagesIrrigation reglages) async {
     _reglages = reglages;
+  }
+
+  /// Humidité de l'air qui varie lentement (cycle d'environ 9 minutes) pour faire évoluer le risque.
+  double _humiditeAir() => (65 + 25 * sin(_ticks / 30) + _bruit(3)).clamp(20.0, 100.0);
+
+  @override
+  Future<PrevisionIrrigation> previsionIrrigation() async {
+    final maintenant = DateTime.now();
+    final actuelle = _sol['noeud1']!;
+    const pas = Duration(minutes: 30);
+    const baisseParPas = 1.6;
+    final points = <PointPrevision>[];
+    DateTime? prochaine;
+    for (var i = 1; i <= 12; i++) {
+      final h = (actuelle - baisseParPas * i).clamp(5.0, 95.0);
+      final instant = maintenant.add(pas * i);
+      points.add(PointPrevision(instant, h));
+      if (prochaine == null && h < _reglages.seuilBas) prochaine = instant;
+    }
+    final recommandee = !_pompe && prochaine != null;
+    final String explication;
+    if (_pompe) {
+      explication = 'Irrigation en cours : l\'humidité du sol remonte.';
+    } else if (prochaine == null) {
+      explication = 'L\'humidité du sol restera au-dessus du seuil de ${_reglages.seuilBas.round()} % '
+          'pendant les 6 prochaines heures. Aucune irrigation nécessaire.';
+    } else {
+      explication = 'Le sol passera sous le seuil de ${_reglages.seuilBas.round()} % '
+          'et aucune pluie n\'est prévue.';
+    }
+    return PrevisionIrrigation(
+      noeud: 'noeud1',
+      humiditeActuelle: actuelle,
+      prevision: [PointPrevision(maintenant, actuelle), ...points],
+      irrigationRecommandee: recommandee,
+      heureProchaineIrrigation: _pompe ? null : prochaine,
+      dureeMinutes: recommandee ? 5 : null,
+      pluiePrevue: false,
+      explication: explication,
+      genereLe: maintenant,
+    );
+  }
+
+  @override
+  Future<RisqueMaladie> risqueMaladie() async {
+    final humidite = _dernieres['noeud1']?.humiditeAir ?? 60;
+    final temperature = _dernieres['noeud1']?.temperatureAir ?? 22;
+    final temperatureFavorable = temperature >= 15 && temperature <= 25;
+    var score = ((humidite - 50) / 45).clamp(0.0, 1.0);
+    if (!temperatureFavorable) score *= 0.5;
+    final niveau = score >= 0.66
+        ? NiveauRisque.eleve
+        : score >= 0.33
+            ? NiveauRisque.moyen
+            : NiveauRisque.faible;
+    final heures = (score * 8).round();
+    return RisqueMaladie(
+      niveau: niveau,
+      score: score,
+      heuresConditionsFavorables: heures,
+      facteurs: [
+        'Humidité de l\'air : ${humidite.round()} %',
+        if (humidite > 85) 'Air très humide depuis environ $heures h',
+        temperatureFavorable
+            ? 'Température favorable aux champignons (${temperature.toStringAsFixed(1)} °C)'
+            : 'Température peu favorable aux champignons (${temperature.toStringAsFixed(1)} °C)',
+      ],
+      conseils: switch (niveau) {
+        NiveauRisque.faible => ['Aucune action nécessaire'],
+        NiveauRisque.moyen => ['Éviter d\'irriguer le soir', 'Surveiller l\'apparition de taches sur les feuilles'],
+        NiveauRisque.eleve => [
+            'Reporter l\'irrigation',
+            'Aérer la parcelle si possible',
+            'Envisager un traitement préventif',
+          ],
+      },
+      genereLe: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<List<Anomalie>> anomalies() async {
+    final maintenant = DateTime.now();
+    return [
+      if (_cuve <= 20)
+        Anomalie(
+          id: 'cuve',
+          noeud: 'noeud1',
+          type: 'capteur_defaillant',
+          capteur: 'niveau_cuve_pct',
+          message: 'Niveau de la cuve bas (${_cuve.round()} %) : remplir la cuve.',
+          gravite: _cuve <= 5 ? Gravite.critique : Gravite.alerte,
+          instant: maintenant,
+        ),
+      Anomalie(
+        id: 'a-1',
+        noeud: 'noeud3',
+        type: 'valeur_aberrante',
+        capteur: 'humidite_sol_2',
+        message: 'Humidité du sol 2 passée de 48 % à 0 % en 3 secondes : sonde débranchée ?',
+        gravite: Gravite.alerte,
+        instant: maintenant.subtract(const Duration(minutes: 42)),
+      ),
+      Anomalie(
+        id: 'a-2',
+        noeud: 'noeud2',
+        type: 'noeud_hors_ligne',
+        message: 'Le nœud 2 n\'a rien envoyé pendant 2 minutes, puis s\'est reconnecté.',
+        gravite: Gravite.info,
+        instant: maintenant.subtract(const Duration(hours: 3)),
+      ),
+    ];
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../config.dart';
 import '../models/mesure.dart';
+import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
 import 'api_service.dart';
 
@@ -92,6 +93,26 @@ class HttpApiService implements ApiService {
       body: jsonEncode(reglages.toJson()),
     );
     _verifier(r);
+  }
+
+  Future<dynamic> _getJson(String chemin) async {
+    final r = await _client.get(_url(chemin)).timeout(const Duration(seconds: 15));
+    _verifier(r);
+    return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  @override
+  Future<PrevisionIrrigation> previsionIrrigation() async =>
+      PrevisionIrrigation.fromJson(await _getJson('/predictions/irrigation') as Map<String, dynamic>);
+
+  @override
+  Future<RisqueMaladie> risqueMaladie() async =>
+      RisqueMaladie.fromJson(await _getJson('/disease-risk') as Map<String, dynamic>);
+
+  @override
+  Future<List<Anomalie>> anomalies() async {
+    final liste = await _getJson('/anomalies') as List;
+    return liste.map((e) => Anomalie.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   @override

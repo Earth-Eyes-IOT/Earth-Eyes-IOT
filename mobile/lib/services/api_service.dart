@@ -1,5 +1,6 @@
 import '../config.dart';
 import '../models/mesure.dart';
+import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
 import 'http_api_service.dart';
 import 'mock_api_service.dart';
@@ -21,6 +22,15 @@ abstract class ApiService {
 
   /// Envoie les réglages d'irrigation.
   Future<void> enregistrerReglages(ReglagesIrrigation reglages);
+
+  /// Prévision d'humidité du sol et recommandation d'irrigation (modèle 1).
+  Future<PrevisionIrrigation> previsionIrrigation();
+
+  /// Risque de maladies fongiques (modèle 2).
+  Future<RisqueMaladie> risqueMaladie();
+
+  /// Anomalies détectées par la passerelle (modèle 3).
+  Future<List<Anomalie>> anomalies();
 
   void fermer();
 
