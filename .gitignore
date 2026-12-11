@@ -1,0 +1,30 @@
+# Secrets
+.env
+*.env
+secrets/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.sqlite3
+*.db
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/build/
+mobile/.packages
+mobile/android/app/google-services.json
+mobile/android/key.properties
+mobile/android/**/*.jks
+mobile/ios/Runner/GoogleService-Info.plist
+
+# Éditeurs et système
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
