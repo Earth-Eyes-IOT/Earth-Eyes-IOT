@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Couleurs de l'application, inspirées de la parcelle : olivier, terre, eau.
 class Couleurs {
@@ -27,10 +26,6 @@ class Couleurs {
   static const encre = Color(0xFF1E2A22);
 }
 
-/// Police Figtree (Google Fonts), téléchargée au premier lancement puis gardée en cache.
-/// Désactivée dans les tests, qui n'ont pas accès à Internet.
-bool utiliserFigtree = true;
-
 ThemeData themeClair() {
   final schema = ColorScheme.fromSeed(
     seedColor: Couleurs.olive,
@@ -52,7 +47,7 @@ ThemeData themeSombre() {
 
 ThemeData _theme(ColorScheme schema, {required Color fond, required Color bordure}) {
   final base = ThemeData(colorScheme: schema, useMaterial3: true);
-  final texte = utiliserFigtree ? GoogleFonts.getTextTheme('Figtree', base.textTheme) : base.textTheme;
+  final texte = base.textTheme;
   return base.copyWith(
     scaffoldBackgroundColor: fond,
     textTheme: texte.copyWith(

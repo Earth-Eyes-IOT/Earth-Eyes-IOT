@@ -17,7 +17,6 @@ dependencies:
   firebase_messaging: ^17.0.0
   flutter_local_notifications: ^22.0.0
   shared_preferences: ^2.3.0
-  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:
