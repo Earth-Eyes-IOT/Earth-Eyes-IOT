@@ -14,6 +14,13 @@ Application Flutter (Android) de la parcelle connectée.
 | Notifications : push Firebase (application fermée) + alertes locales (cuve, sol sec, risque, anomalies, nœud hors ligne) | ✅ |
 | Assistant : chat avec l'agent IA, outils utilisés, confirmation avant de démarrer la pompe | ✅ |
 
+## Identité visuelle
+
+- Thème clair par défaut (vert olive, brun pour le sol, bleu pour l'eau), définis dans `lib/theme.dart`.
+- Police **Figtree** intégrée à l'application (`assets/fonts/`, licence SIL Open Font License).
+- Icône personnalisée (feuille et signal) : `android/app/src/main/res/mipmap-*`, icône adaptative
+  dans `mipmap-anydpi-v26`, icône de notification monochrome dans `drawable-*`.
+
 ## Installation
 
 Prérequis : [Flutter](https://docs.flutter.dev/get-started/install) 3.22 ou plus récent, Android Studio ou un téléphone Android.

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../config.dart';
@@ -44,7 +45,7 @@ class NotificationService {
     if (!disponible) return;
 
     await _local.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      settings: const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_notification')),
     );
     final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await android?.createNotificationChannel(const AndroidNotificationChannel(
@@ -100,6 +101,8 @@ class NotificationService {
           _canalNom,
           importance: Importance.high,
           priority: Priority.high,
+          icon: '@drawable/ic_notification',
+          color: Color(0xFF2F5D3A),
         ),
       ),
     );
