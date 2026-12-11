@@ -17,6 +17,8 @@ Application Flutter (Android) de la parcelle connectée.
 
 Prérequis : [Flutter](https://docs.flutter.dev/get-started/install) 3.22 ou plus récent, Android Studio ou un téléphone Android.
 
+Tests : `flutter test` (depuis le dossier `mobile`).
+
 Le dépôt contient seulement le code (`lib/`, `pubspec.yaml`). Les dossiers de plateforme se génèrent une seule fois :
 
 ```bash

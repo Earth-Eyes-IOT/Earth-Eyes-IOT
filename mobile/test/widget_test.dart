@@ -1,30 +1,47 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:earth_eyes_iot/main.dart';
+import 'package:earth_eyes_iot/models/mesure.dart';
+import 'package:earth_eyes_iot/services/mock_api_service.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUpAll(() async {
+    await initializeDateFormatting('fr_FR');
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('Une mesure se lit depuis le JSON du contrat', () {
+    final m = Mesure.fromJson({
+      'noeud': 'noeud1',
+      'parcelle': 'p1',
+      'humidite_sol_1': 20,
+      'humidite_sol_2': 30.0,
+      'temperature_air': 24.1,
+      'humidite_air': 55,
+      'niveau_cuve_pct': 68,
+      'pompe': 'ON',
+      'timestamp': '2026-12-11T15:30:00Z',
+    });
+    expect(m.noeud, 'noeud1');
+    expect(m.humiditeSolMoyenne, 25);
+    expect(m.pompeEnMarche, isTrue);
+    expect(m.pluie, isNull);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('Le tableau de bord affiche les nœuds simulés', (tester) async {
+    await tester.pumpWidget(EarthEyesApp(api: MockApiService()));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Capteurs en direct'), findsOneWidget);
+    expect(find.text('Nœud 1 – maquette'), findsOneWidget);
+
+    // Ouverture de l'onglet Irrigation.
+    await tester.tap(find.byIcon(Icons.water_drop_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Mode automatique'), findsOneWidget);
+
+    // Retire l'application pour arrêter les minuteurs de la simulation.
+    await tester.pumpWidget(const SizedBox());
   });
 }
