@@ -1,20 +1,38 @@
 import 'dart:async';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../config.dart';
 import '../models/mesure.dart';
+import '../models/previsions.dart';
 import '../services/api_service.dart';
+import '../theme.dart';
 import '../widgets/carte_noeud.dart';
+import '../widgets/jauge_circulaire.dart';
 import 'historique_screen.dart';
 import 'reglages_screen.dart';
 
-/// Tableau de bord : mesures en direct de chaque nœud.
+/// Écran principal « Ma parcelle » : jauges du nœud de la maquette, courbe des 24 h,
+/// état des prévisions et des nœuds.
 class DashboardScreen extends StatefulWidget {
   final ApiService api;
   final VoidCallback? onReglagesModifies;
 
-  const DashboardScreen({super.key, required this.api, this.onReglagesModifies});
+  /// Ouvre un autre onglet (1 = Irrigation, 2 = Prévisions).
+  final ValueChanged<int>? onOuvrirOnglet;
+
+  /// Nœud de la maquette, affiché dans les jauges.
+  final String noeudPrincipal;
+
+  const DashboardScreen({
+    super.key,
+    required this.api,
+    this.onReglagesModifies,
+    this.onOuvrirOnglet,
+    this.noeudPrincipal = 'noeud1',
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -22,6 +40,10 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final Map<String, Mesure> _mesures = {};
+  List<Mesure> _historique = [];
+  PrevisionIrrigation? _prevision;
+  RisqueMaladie? _risque;
+  List<Anomalie>? _anomalies;
   StreamSubscription<Mesure>? _abonnement;
   Timer? _rafraichissement;
   String? _erreur;
@@ -36,12 +58,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _mesures[m.noeud] = m;
         _erreur = null;
       }),
-      onError: (Object e) => setState(() => _erreur = 'Connexion temps réel perdue'),
+      onError: (Object e) => setState(() => _erreur = 'Connexion temps réel perdue. Tirez vers le bas pour réessayer.'),
     );
-    // Redessine régulièrement pour mettre à jour l'état « en ligne / hors ligne ».
-    _rafraichissement = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) setState(() {});
-    });
+    _rafraichissement = Timer.periodic(const Duration(seconds: 60), (_) => _chargerAnnexes());
   }
 
   Future<void> _charger() async {
@@ -53,15 +72,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ..clear()
           ..addAll(mesures);
         _erreur = null;
-        _chargement = false;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _erreur = 'Impossible de joindre le serveur';
-        _chargement = false;
-      });
+      setState(() => _erreur = 'Serveur injoignable. Vérifiez l\'adresse dans les Réglages.');
+    } finally {
+      if (mounted) setState(() => _chargement = false);
     }
+    await _chargerAnnexes();
+  }
+
+  /// Prévisions, risque, anomalies et historique : chacun indépendamment, sans bloquer l'écran.
+  Future<void> _chargerAnnexes() async {
+    Future<void> essayer(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (_) {
+        // La section concernée reste vide ; les autres s'affichent.
+      }
+    }
+
+    await Future.wait([
+      essayer(() async {
+        final p = await widget.api.previsionIrrigation();
+        if (mounted) setState(() => _prevision = p);
+      }),
+      essayer(() async {
+        final r = await widget.api.risqueMaladie();
+        if (mounted) setState(() => _risque = r);
+      }),
+      essayer(() async {
+        final a = await widget.api.anomalies();
+        if (mounted) setState(() => _anomalies = a);
+      }),
+      essayer(() async {
+        final h = await widget.api.historique(widget.noeudPrincipal);
+        if (mounted) setState(() => _historique = [...h]..sort((a, b) => a.timestamp.compareTo(b.timestamp)));
+      }),
+    ]);
   }
 
   @override
@@ -71,27 +119,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  void _ouvrirHistorique(String noeud) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => HistoriqueScreen(api: widget.api, noeud: noeud, nomNoeud: CarteNoeud.nomNoeud(noeud)),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final noeuds = _mesures.keys.toList()..sort();
+    final enLigne = noeuds.where((n) => DateTime.now().difference(_mesures[n]!.timestamp) < Config.delaiHorsLigne).length;
+    final principal = _mesures[widget.noeudPrincipal];
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Capteurs en direct'),
+        title: const Text('Ma parcelle'),
         actions: [
-          if (Config.donneesSimulees)
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
-              child: Chip(label: Text('Simulation')),
-            ),
+          if (noeuds.isNotEmpty) _PastilleReseau(enLigne: enLigne, total: noeuds.length),
           IconButton(
             tooltip: 'Réglages',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ReglagesScreen(onEnregistre: () => widget.onReglagesModifies?.call()),
-              ),
-            ),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ReglagesScreen(onEnregistre: () => widget.onReglagesModifies?.call()),
+            )),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
@@ -99,33 +151,471 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: _chargement
             ? const Center(child: CircularProgressIndicator())
             : ListView(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
-                  if (_erreur != null)
-                    Card(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      child: ListTile(leading: const Icon(Icons.wifi_off), title: Text(_erreur!)),
+                  if (Config.donneesSimulees)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text('Mode simulation : les valeurs sont générées par l\'application.',
+                          style: Theme.of(context).textTheme.bodySmall),
                     ),
-                  if (noeuds.isEmpty && _erreur == null)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: Text('Aucune mesure reçue pour le moment.')),
+                  if (_erreur != null) _Bandeau(texte: _erreur!),
+                  if (principal == null && _erreur == null)
+                    const _Bandeau(texte: 'Aucune mesure reçue du nœud de la maquette pour le moment.')
+                  else if (principal != null) ...[
+                    _CarteSol(
+                      mesure: principal,
+                      prevision: _prevision,
+                      onArroser: () => widget.onOuvrirOnglet?.call(1),
                     ),
-                  for (final n in noeuds)
-                    CarteNoeud(
-                      mesure: _mesures[n]!,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => HistoriqueScreen(
-                            api: widget.api,
-                            noeud: n,
-                            nomNoeud: CarteNoeud.nomNoeud(n),
-                          ),
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 12),
+                    _PetitesJauges(mesure: principal),
+                  ],
+                  const SizedBox(height: 12),
+                  _CourbeSol(historique: _historique),
+                  const SizedBox(height: 12),
+                  _Pastilles(risque: _risque, anomalies: _anomalies, onOuvrir: () => widget.onOuvrirOnglet?.call(2)),
+                  const SizedBox(height: 12),
+                  _ListeNoeuds(mesures: _mesures, onOuvrir: _ouvrirHistorique),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class _PastilleReseau extends StatelessWidget {
+  final int enLigne;
+  final int total;
+
+  const _PastilleReseau({required this.enLigne, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final tousEnLigne = enLigne == total;
+    final couleur = tousEnLigne ? Couleurs.ok : Couleurs.critique;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: couleur.withAlpha(28), borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: couleur, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(
+            '$enLigne / $total en ligne',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: couleur),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bandeau extends StatelessWidget {
+  final String texte;
+
+  const _Bandeau({required this.texte});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.errorContainer,
+      child: ListTile(leading: const Icon(Icons.wifi_off), title: Text(texte)),
+    );
+  }
+}
+
+/// Grande jauge d'humidité du sol, état et conseil d'arrosage.
+class _CarteSol extends StatelessWidget {
+  final Mesure mesure;
+  final PrevisionIrrigation? prevision;
+  final VoidCallback onArroser;
+
+  const _CarteSol({required this.mesure, required this.prevision, required this.onArroser});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sombre = theme.brightness == Brightness.dark;
+    final h = mesure.humiditeSolMoyenne;
+    const seuilBas = Config.seuilBas;
+    const seuilHaut = Config.seuilHaut;
+
+    final String etat;
+    final Color couleurEtat;
+    if (h == null) {
+      etat = 'Pas de mesure';
+      couleurEtat = theme.colorScheme.onSurfaceVariant;
+    } else if (h < seuilBas) {
+      etat = 'Sol sec';
+      couleurEtat = Couleurs.critique;
+    } else if (h < seuilBas + 5) {
+      etat = 'Proche du seuil';
+      couleurEtat = Couleurs.attention;
+    } else if (h > seuilHaut + 10) {
+      etat = 'Sol très humide';
+      couleurEtat = Couleurs.eau;
+    } else {
+      etat = 'Humidité correcte';
+      couleurEtat = Couleurs.ok;
+    }
+
+    final String conseil;
+    if (mesure.pompeEnMarche) {
+      conseil = 'Irrigation en cours';
+    } else if (prevision?.heureProchaineIrrigation != null) {
+      conseil = 'Arrosage conseillé vers ${DateFormat.Hm('fr_FR').format(prevision!.heureProchaineIrrigation!)}';
+    } else if (prevision != null) {
+      conseil = 'Pas d\'arrosage nécessaire dans les 6 prochaines heures';
+    } else {
+      conseil = 'Prévision en cours de calcul';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: sombre ? theme.colorScheme.surfaceContainerHigh : const Color(0xFFF7F3EE),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        children: [
+          JaugeCirculaire(
+            valeur: h,
+            seuil: seuilBas,
+            taille: 136,
+            epaisseur: 14,
+            couleur: Couleurs.terre,
+            fond: Couleurs.terre.withAlpha(45),
+            libelleAccessible: 'Humidité du sol ${h?.round() ?? 'inconnue'} %, seuil ${seuilBas.round()} %',
+            centre: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(h == null ? '—' : '${h.round()} %',
+                    style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, height: 1)),
+                const SizedBox(height: 4),
+                Text('humidité du sol', style: theme.textTheme.labelSmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(etat, style: theme.textTheme.titleSmall?.copyWith(color: couleurEtat, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text(conseil, style: theme.textTheme.bodyMedium?.copyWith(height: 1.35)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: onArroser,
+                    child: Text(mesure.pompeEnMarche ? 'Voir l\'irrigation' : 'Arroser maintenant'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cuve, température et humidité de l'air.
+class _PetitesJauges extends StatelessWidget {
+  final Mesure mesure;
+
+  const _PetitesJauges({required this.mesure});
+
+  @override
+  Widget build(BuildContext context) {
+    final cuve = mesure.niveauCuvePct;
+    final temperature = mesure.temperatureAir;
+    final humiditeAir = mesure.humiditeAir;
+    return Row(
+      children: [
+        Expanded(
+          child: _PetiteJauge(
+            titre: 'Cuve',
+            valeur: cuve,
+            texte: cuve == null ? '—' : '${cuve.round()}%',
+            couleur: cuve != null && cuve <= 10 ? Couleurs.critique : Couleurs.eau,
+            libelle: 'Niveau de la cuve ${cuve?.round() ?? 'inconnu'} %',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _PetiteJauge(
+            titre: 'Air',
+            valeur: temperature,
+            max: 45,
+            texte: temperature == null ? '—' : '${temperature.round()}°',
+            couleur: Couleurs.air,
+            libelle: 'Température de l\'air ${temperature?.toStringAsFixed(1) ?? 'inconnue'} degrés',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _PetiteJauge(
+            titre: 'Humidité air',
+            valeur: humiditeAir,
+            texte: humiditeAir == null ? '—' : '${humiditeAir.round()}%',
+            couleur: humiditeAir != null && humiditeAir > 85 ? Couleurs.attention : Couleurs.air,
+            libelle: 'Humidité de l\'air ${humiditeAir?.round() ?? 'inconnue'} %',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PetiteJauge extends StatelessWidget {
+  final String titre;
+  final double? valeur;
+  final double max;
+  final String texte;
+  final Color couleur;
+  final String libelle;
+
+  const _PetiteJauge({
+    required this.titre,
+    required this.valeur,
+    this.max = 100,
+    required this.texte,
+    required this.couleur,
+    required this.libelle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        child: Column(
+          children: [
+            JaugeCirculaire(
+              valeur: valeur,
+              max: max,
+              taille: 72,
+              epaisseur: 8,
+              couleur: couleur,
+              fond: couleur.withAlpha(40),
+              libelleAccessible: libelle,
+              centre: Text(texte, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 6),
+            Text(titre, style: theme.textTheme.labelLarge, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Courbe de l'humidité du sol sur 24 h, avec la ligne du seuil.
+class _CourbeSol extends StatelessWidget {
+  final List<Mesure> historique;
+
+  const _CourbeSol({required this.historique});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final points = [
+      for (final m in historique)
+        if (m.humiditeSolMoyenne != null) (m.timestamp, m.humiditeSolMoyenne!),
+    ];
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Humidité du sol, 24 h', style: theme.textTheme.titleMedium)),
+                Text('seuil ${Config.seuilBas.round()} %', style: theme.textTheme.bodySmall),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 110,
+              child: points.length < 2
+                  ? Center(child: Text('Pas encore assez de mesures', style: theme.textTheme.bodySmall))
+                  : LineChart(
+                      LineChartData(
+                        minY: 0,
+                        maxY: 100,
+                        gridData: const FlGridData(show: false),
+                        borderData: FlBorderData(show: false),
+                        titlesData: const FlTitlesData(show: false),
+                        lineTouchData: const LineTouchData(enabled: false),
+                        extraLinesData: ExtraLinesData(horizontalLines: [
+                          HorizontalLine(
+                            y: Config.seuilBas,
+                            color: Couleurs.attention,
+                            strokeWidth: 1,
+                            dashArray: [4, 4],
+                          ),
+                        ]),
+                        lineBarsData: [
+                          LineChartBarData(
+                            spots: [
+                              for (final p in points)
+                                FlSpot(p.$1.difference(points.first.$1).inMinutes.toDouble(), p.$2),
+                            ],
+                            isCurved: true,
+                            preventCurveOverShooting: true,
+                            color: Couleurs.terre,
+                            barWidth: 3,
+                            dotData: const FlDotData(show: false),
+                            belowBarData: BarAreaData(show: true, color: Couleurs.terre.withAlpha(25)),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            if (points.length >= 2) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(DateFormat('dd/MM HH:mm', 'fr_FR').format(points.first.$1), style: theme.textTheme.bodySmall),
+                  Text('maintenant', style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Résumé du risque de maladies et des anomalies ; un toucher ouvre l'onglet Prévisions.
+class _Pastilles extends StatelessWidget {
+  final RisqueMaladie? risque;
+  final List<Anomalie>? anomalies;
+  final VoidCallback onOuvrir;
+
+  const _Pastilles({required this.risque, required this.anomalies, required this.onOuvrir});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = risque;
+    final a = anomalies;
+    final couleurRisque = switch (r?.niveau) {
+      NiveauRisque.eleve => Couleurs.critique,
+      NiveauRisque.moyen => Couleurs.attention,
+      NiveauRisque.faible => Couleurs.ok,
+      null => Colors.grey,
+    };
+    final nbAnomalies = a?.length ?? 0;
+    final critiques = a?.where((x) => x.gravite == Gravite.critique).length ?? 0;
+    final couleurAnomalies = critiques > 0 ? Couleurs.critique : (nbAnomalies > 0 ? Couleurs.attention : Couleurs.ok);
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _Pastille(
+          texte: r == null ? 'Risque de maladies…' : 'Risque de maladies : ${r.niveau.libelle.toLowerCase()}',
+          couleur: couleurRisque,
+          onTap: onOuvrir,
+        ),
+        _Pastille(
+          texte: a == null
+              ? 'Anomalies…'
+              : (nbAnomalies == 0 ? 'Aucune anomalie' : '$nbAnomalies anomalie${nbAnomalies > 1 ? 's' : ''}'),
+          couleur: couleurAnomalies,
+          onTap: onOuvrir,
+        ),
+      ],
+    );
+  }
+}
+
+class _Pastille extends StatelessWidget {
+  final String texte;
+  final Color couleur;
+  final VoidCallback onTap;
+
+  const _Pastille({required this.texte, required this.couleur, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: couleur.withAlpha(30),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(texte, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: couleur)),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, size: 16, color: couleur),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Liste compacte des nœuds ; un toucher ouvre l'historique.
+class _ListeNoeuds extends StatelessWidget {
+  final Map<String, Mesure> mesures;
+  final ValueChanged<String> onOuvrir;
+
+  const _ListeNoeuds({required this.mesures, required this.onOuvrir});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final noeuds = mesures.keys.toList()..sort();
+    if (noeuds.isEmpty) return const SizedBox.shrink();
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+            child: Text('Nœuds', style: theme.textTheme.titleMedium),
+          ),
+          for (final n in noeuds)
+            Builder(builder: (context) {
+              final m = mesures[n]!;
+              final enLigne = DateTime.now().difference(m.timestamp) < Config.delaiHorsLigne;
+              final sol = m.humiditeSolMoyenne;
+              return ListTile(
+                onTap: () => onOuvrir(n),
+                leading: Icon(Icons.circle, size: 12, color: enLigne ? Couleurs.ok : Couleurs.critique),
+                minLeadingWidth: 12,
+                title: Text(CarteNoeud.nomNoeud(n), style: theme.textTheme.titleSmall),
+                subtitle: Text(enLigne
+                    ? 'Sol ${sol?.toStringAsFixed(0) ?? '—'} % · air ${m.temperatureAir?.toStringAsFixed(1) ?? '—'} °C'
+                    : 'Hors ligne depuis ${DateFormat.Hm('fr_FR').format(m.timestamp)}'),
+                trailing: const Icon(Icons.show_chart),
+              );
+            }),
+        ],
       ),
     );
   }

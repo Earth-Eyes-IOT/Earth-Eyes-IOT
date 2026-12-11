@@ -31,7 +31,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      DashboardScreen(api: widget.api, onReglagesModifies: widget.onReglagesModifies),
+      DashboardScreen(
+        api: widget.api,
+        onReglagesModifies: widget.onReglagesModifies,
+        onOuvrirOnglet: (i) => setState(() => _index = i),
+      ),
       IrrigationScreen(api: widget.api),
       PrevisionsScreen(api: widget.api),
       AssistantScreen(api: widget.api),
@@ -43,7 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Capteurs'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Parcelle'),
           NavigationDestination(icon: Icon(Icons.water_drop_outlined), selectedIcon: Icon(Icons.water_drop), label: 'Irrigation'),
           NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: 'Prévisions'),
           NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Assistant'),

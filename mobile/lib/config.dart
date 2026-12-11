@@ -1,9 +1,14 @@
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Configuration de l'application, modifiable dans l'écran Réglages et conservée sur le téléphone.
 class Config {
   static const _cleSimulation = 'donnees_simulees';
   static const _cleServeur = 'adresse_serveur';
+  static const _cleTheme = 'theme';
+
+  /// Apparence : clair (par défaut), sombre, ou celle du téléphone.
+  static ThemeMode theme = ThemeMode.light;
 
   /// Adresse par défaut du serveur FastAPI (PC portable sur le réseau de la maquette).
   static const String adresseParDefaut = 'http://192.168.1.20:8000';
@@ -20,6 +25,10 @@ class Config {
 
   /// Identifiant de la parcelle.
   static const String parcelle = 'p1';
+
+  /// Seuils d'humidité du sol utilisés pour l'affichage (idéal entre les deux).
+  static const double seuilBas = 30;
+  static const double seuilHaut = 60;
 
   /// Un nœud est considéré hors ligne s'il n'a rien envoyé depuis ce délai.
   static const Duration delaiHorsLigne = Duration(seconds: 30);
@@ -41,16 +50,20 @@ class Config {
       final prefs = await SharedPreferences.getInstance();
       donneesSimulees = prefs.getBool(_cleSimulation) ?? donneesSimulees;
       apiBaseUrl = prefs.getString(_cleServeur) ?? apiBaseUrl;
+      final nomTheme = prefs.getString(_cleTheme);
+      theme = ThemeMode.values.firstWhere((m) => m.name == nomTheme, orElse: () => theme);
     } catch (_) {
       // Réglages indisponibles : on garde les valeurs par défaut.
     }
   }
 
   /// Applique et enregistre de nouveaux réglages.
-  static Future<void> enregistrer({required bool simulation, required String adresse}) async {
+  static Future<void> enregistrer({required bool simulation, required String adresse, ThemeMode? apparence}) async {
     donneesSimulees = simulation;
     apiBaseUrl = normaliserAdresse(adresse);
+    if (apparence != null) theme = apparence;
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_cleTheme, theme.name);
     await prefs.setBool(_cleSimulation, donneesSimulees);
     await prefs.setString(_cleServeur, apiBaseUrl);
   }
