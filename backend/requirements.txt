@@ -7,7 +7,7 @@ requests
 urllib3
 google-generativeai
 pandas
-scikit-learn
+scikit-learn==1.9.0
 pyyaml
 paho-mqtt>=2.0
 joblib

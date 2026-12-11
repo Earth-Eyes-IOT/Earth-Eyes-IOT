@@ -15,6 +15,7 @@ import time
 import requests
 from typing import Dict, Any, List, Optional
 from dotenv import load_dotenv
+import fusion
 
 # Charger les variables d'environnement (.env)
 load_dotenv()
@@ -487,6 +488,15 @@ def tool_predict_crop_yield_ai(
 
     smap = get_smap_moisture(lat=lat, lon=lon)
     moisture = smap.get("surface_soil_moisture_pct", 15.7)
+    try:
+        entrees = fusion.entrees_rendement()
+    except Exception:
+        entrees = {"humidite_sol_pct": None, "source_humidite": "indisponible",
+                   "degres_jours": None, "source_temperature": "indisponible"}
+    source_hum = "NASA SMAP"
+    if entrees["source_humidite"] == "capteur" and entrees["humidite_sol_pct"] is not None:
+        moisture = max(4.0, min(35.0, entrees["humidite_sol_pct"]))
+        source_hum = "capteur"
 
     ndvi_val = 0.50
     try:
@@ -522,8 +532,9 @@ def tool_predict_crop_yield_ai(
         "total_harvest_q": total_q,
         "p10_p90_range_q_ha": f"P10 {p10_q_ha} q/ha - P90 {p90_q_ha} q/ha",
         "ai_confidence_score": round(conf * 100, 1),
-        "soil_moisture_used": f"{moisture}% (NASA SMAP)",
-        "soil_clay_used": f"{clay}% argile (SoilGrids)"
+        "soil_moisture_used": f"{moisture}% ({source_hum})",
+        "soil_clay_used": f"{clay}% argile (SoilGrids)",
+        **entrees
     }
 
 
