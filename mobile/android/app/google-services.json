@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "487026602054",
+    "project_id": "earth-eyes-iot",
+    "storage_bucket": "earth-eyes-iot.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:487026602054:android:b09147dbe1a2d441921a47",
+        "android_client_info": {
+          "package_name": "ma.eartheyes.earth_eyes_iot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB0xV0lV860qGbhYRIsoZmo41Ko_69rIYs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
