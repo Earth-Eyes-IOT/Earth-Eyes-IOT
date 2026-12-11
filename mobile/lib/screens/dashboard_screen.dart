@@ -266,7 +266,10 @@ class _CarteSol extends StatelessWidget {
     if (mesure.pompeEnMarche) {
       conseil = 'Irrigation en cours';
     } else if (prevision?.heureProchaineIrrigation != null) {
-      conseil = 'Arrosage conseillé vers ${DateFormat.Hm('fr_FR').format(prevision!.heureProchaineIrrigation!)}';
+      final h = prevision!.heureProchaineIrrigation!;
+      final maintenant = DateTime.now();
+      final demain = h.day != maintenant.day || h.month != maintenant.month || h.year != maintenant.year;
+      conseil = 'Arrosage conseillé vers ${demain ? 'demain ' : ''}${DateFormat.Hm('fr_FR').format(h)}';
     } else if (prevision != null) {
       conseil = 'Pas d\'arrosage nécessaire dans les 6 prochaines heures';
     } else {
