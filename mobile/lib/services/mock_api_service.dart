@@ -82,8 +82,10 @@ class MockApiService implements ApiService {
         noeud: noeud,
         parcelle: Config.parcelle,
         humiditeSol1: h,
-        temperatureAir: 20 + 5 * sin(i / 8),
-        humiditeAir: 55 + 10 * cos(i / 8),
+        humiditeSol2: h + 4 + _bruit(1),
+        temperatureAir: 20 + 5 * sin(i / 8) + _bruit(0.5),
+        humiditeAir: 55 + 10 * cos(i / 8) + _bruit(2),
+        niveauCuvePct: noeud == 'noeud1' ? 100 - i * 1.2 : null,
         timestamp: instant,
       );
     });

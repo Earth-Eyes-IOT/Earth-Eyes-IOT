@@ -9,12 +9,14 @@ import 'valeur_capteur.dart';
 class CarteNoeud extends StatelessWidget {
   final Mesure mesure;
 
-  const CarteNoeud({super.key, required this.mesure});
+  /// Action au toucher de la carte (ouverture de l'historique).
+  final VoidCallback? onTap;
 
-  bool get _enLigne => DateTime.now().difference(mesure.timestamp) < Config.delaiHorsLigne;
+  const CarteNoeud({super.key, required this.mesure, this.onTap});
 
-  String get _nom {
-    switch (mesure.noeud) {
+  /// Nom lisible d'un nœud à partir de son identifiant.
+  static String nomNoeud(String noeud) {
+    switch (noeud) {
       case 'noeud1':
         return 'Nœud 1 – maquette';
       case 'noeud2':
@@ -22,9 +24,13 @@ class CarteNoeud extends StatelessWidget {
       case 'noeud3':
         return 'Nœud 3 – virtuel';
       default:
-        return mesure.noeud;
+        return noeud;
     }
   }
+
+  bool get _enLigne => DateTime.now().difference(mesure.timestamp) < Config.delaiHorsLigne;
+
+  String get _nom => nomNoeud(mesure.noeud);
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +39,10 @@ class CarteNoeud extends StatelessWidget {
     final heure = DateFormat.Hms('fr_FR').format(mesure.timestamp);
 
     return Card(
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,7 +72,18 @@ class CarteNoeud extends StatelessWidget {
               const SizedBox(height: 6),
               ValeurCapteur(icone: Icons.propane_tank_outlined, libelle: 'Niveau de la cuve', valeur: mesure.niveauCuvePct, unite: '%', decimales: 0),
             ],
+            if (onTap != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text('Voir l\'historique', style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary)),
+                  Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.primary),
+                ],
+              ),
+            ],
           ],
+        ),
         ),
       ),
     );

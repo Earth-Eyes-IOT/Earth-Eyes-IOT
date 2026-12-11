@@ -6,6 +6,7 @@ import '../config.dart';
 import '../models/mesure.dart';
 import '../services/api_service.dart';
 import '../widgets/carte_noeud.dart';
+import 'historique_screen.dart';
 
 /// Tableau de bord : mesures en direct de chaque nœud.
 class DashboardScreen extends StatefulWidget {
@@ -99,7 +100,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       padding: EdgeInsets.all(32),
                       child: Center(child: Text('Aucune mesure reçue pour le moment.')),
                     ),
-                  for (final n in noeuds) CarteNoeud(mesure: _mesures[n]!),
+                  for (final n in noeuds)
+                    CarteNoeud(
+                      mesure: _mesures[n]!,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => HistoriqueScreen(
+                            api: widget.api,
+                            noeud: n,
+                            nomNoeud: CarteNoeud.nomNoeud(n),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
       ),

@@ -8,7 +8,7 @@ Application Flutter (Android) de la parcelle connectée.
 |---|---|
 | Capteurs en direct (3 nœuds, en ligne / hors ligne) | ✅ |
 | Irrigation : pompe, mode automatique, seuils, niveau de la cuve | ✅ |
-| Historique (graphiques) | à faire |
+| Historique (graphiques sur 1 h, 24 h, 7 j) : toucher la carte d'un nœud | ✅ |
 | Prévisions, risque de maladies, anomalies | à faire |
 | Notifications push (Firebase) | à faire |
 | Assistant (agent IA) | à faire |
