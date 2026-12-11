@@ -9,12 +9,14 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from PIL import Image
 import numpy as np
-
+import db, iot, notifications
 # Importer les modules et le schéma
 import json
 from schema import ParcelRecord
 from stubs import predict_disease, get_ndvi, run_wofost_simulation
 from step2_soil.soil_api import get_soil_data
+
+
 
 
 from step5_llm.llm_service import ask_agronomist
@@ -35,6 +37,7 @@ import db, iot
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 db.init()
 app.include_router(iot.router)
+app.router.on_startup.append(notifications.demarrer)
 
 @app.post("/predict")
 async def predict(

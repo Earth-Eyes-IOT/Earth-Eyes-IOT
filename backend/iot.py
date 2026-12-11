@@ -2,7 +2,7 @@ import json, os
 from typing import Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, HTTPException
 from pydantic import BaseModel
-import db
+import db, notifications
 from datetime import datetime, timezone, timedelta
 from openmeteo_weather import prevision, pluie_prevue_mm
 from ml import moisture, disease, anomaly
@@ -73,6 +73,7 @@ async def post_sensor(m: Mesure):
     d = m.model_dump()
     d["timestamp"] = d["timestamp"] or db.now_iso()
     db.insert_mesure(d)
+    notifications.apres_mesure(d)
     await manager.broadcast(d)    # même JSON qu'en MQTT
     return {"ok": True}
 
