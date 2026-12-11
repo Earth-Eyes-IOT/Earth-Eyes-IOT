@@ -7,11 +7,9 @@ import 'package:earth_eyes_iot/main.dart';
 import 'package:earth_eyes_iot/models/mesure.dart';
 import 'package:earth_eyes_iot/models/previsions.dart';
 import 'package:earth_eyes_iot/services/mock_api_service.dart';
-import 'package:earth_eyes_iot/theme.dart';
 
 void main() {
   setUpAll(() async {
-    utiliserFigtree = false;
     await initializeDateFormatting('fr_FR');
   });
 
