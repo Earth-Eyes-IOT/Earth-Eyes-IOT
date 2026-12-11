@@ -88,8 +88,13 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
             // Les erreurs sont affichées dans chaque section.
           }
         },
-        child: ListView(
+        // Toute la page est construite d'un coup : les cases du résumé peuvent ainsi
+        // faire défiler jusqu'à n'importe quelle section, même hors de l'écran.
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _EnTete(
               titre: 'En résumé',
@@ -159,6 +164,7 @@ class _PrevisionsScreenState extends State<PrevisionsScreen> {
               builder: (r) => _CarteRendement(rendement: r),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -232,7 +238,6 @@ class _Resume extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final heure = DateFormat.Hm('fr_FR');
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -247,7 +252,7 @@ class _Resume extends StatelessWidget {
           titre: 'Arrosage',
           onTap: onArrosage,
           contenu: (p) => p.heureProchaineIrrigation != null
-              ? ('Vers ${heure.format(p.heureProchaineIrrigation!)}', 'prochain arrosage', Couleurs.eau)
+              ? ('Vers ${_heureRelative(p.heureProchaineIrrigation!)}', 'prochain arrosage', Couleurs.eau)
               : ('Pas besoin', 'dans les 6 h', Couleurs.ok),
         ),
         _CaseResume<RisqueMaladie>(
@@ -285,7 +290,7 @@ class _Resume extends StatelessWidget {
           icone: Icons.agriculture_outlined,
           titre: 'Récolte',
           onTap: onRecolte,
-          contenu: (r) => ('${r.rendementQHa.toStringAsFixed(1)} q/ha', 'rendement estimé', Couleurs.terre),
+          contenu: (r) => ('${_decimal(r.rendementQHa)} q/ha', 'rendement estimé', Couleurs.terre),
         ),
       ],
     );
@@ -442,7 +447,7 @@ class _CarteIrrigation extends StatelessWidget {
                   ),
                   child: Text(
                     prochaine != null
-                        ? 'Prochaine irrigation vers ${heure.format(prochaine)}'
+                        ? 'Prochaine irrigation vers ${_heureRelative(prochaine)}'
                             '${prevision.dureeMinutes != null ? ' pendant ${prevision.dureeMinutes} min' : ''}'
                         : 'Pas d\'irrigation prévue',
                     style: theme.textTheme.titleMedium,
@@ -753,7 +758,7 @@ class _CarteRendement extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(r.rendementQHa.toStringAsFixed(1),
+                Text(_decimal(r.rendementQHa),
                     style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(width: 6),
                 Padding(
@@ -763,7 +768,7 @@ class _CarteRendement extends StatelessWidget {
               ],
             ),
             Text(
-              'Entre ${r.basQHa.toStringAsFixed(1)} et ${r.hautQHa.toStringAsFixed(1)} q/ha · '
+              'Entre ${_decimal(r.basQHa)} et ${_decimal(r.hautQHa)} q/ha · '
               'confiance ${(r.confiance * 100).round()} %',
               style: theme.textTheme.bodySmall,
             ),
@@ -825,7 +830,6 @@ class _MaintenantPuis extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final heure = DateFormat.Hm('fr_FR');
     final prochaine = prevision.heureProchaineIrrigation;
     final points = prevision.prevision;
     PointPrevision? plusTard;
@@ -863,7 +867,7 @@ class _MaintenantPuis extends StatelessWidget {
         ),
         if (plusTard != null)
           etape(
-            prochaine != null ? 'Vers ${heure.format(plusTard.instant)}' : 'Dans 6 h',
+            prochaine != null ? 'Vers ${_heureRelative(plusTard.instant)}' : 'Dans 6 h',
             '${plusTard.humiditeSol.round()} %',
             prochaine != null ? Couleurs.attention : Couleurs.terre,
           ),
@@ -912,6 +916,17 @@ class _Echelle extends StatelessWidget {
     );
   }
 }
+
+/// « 17:30 », ou « demain 03:14 » si l'heure tombe un autre jour.
+String _heureRelative(DateTime instant) {
+  final maintenant = DateTime.now();
+  final memeJour = instant.year == maintenant.year && instant.month == maintenant.month && instant.day == maintenant.day;
+  final h = DateFormat.Hm('fr_FR').format(instant);
+  return memeJour ? h : 'demain $h';
+}
+
+/// Nombre décimal à la française (virgule).
+String _decimal(double v, [int chiffres = 1]) => v.toStringAsFixed(chiffres).replaceAll('.', ',');
 
 /// Action conseillée pour chaque type d'anomalie.
 String _conseilAnomalie(String type) {
