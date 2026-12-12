@@ -33,3 +33,32 @@ Thumbs.db
 
 # Fichiers d'échange de commits
 *.bundle
+
+# Fichiers sensibles
+.env
+.env.*
+!.env.example
+*.key
+*.crt
+*.pem
+*.csr
+*.srl
+**/passwd
+
+# Secrets et captures locales de la maquette IoT
+*.p12
+*.pfx
+*.ppk
+**/passwd.*
+**/mosquitto.passwd
+/iot/.local/
+/iot/mqtt-config/auth/
+/iot/mqtt-config/certs/
+/hardware/captures-privees/
+/packet-tracer/captures-privees/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

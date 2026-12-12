@@ -1,0 +1,3 @@
+iot/*.sh text eol=lf
+packet-tracer/*.pkt binary
+hardware/*.png binary
