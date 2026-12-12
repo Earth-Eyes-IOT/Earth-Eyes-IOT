@@ -137,8 +137,14 @@ ISO = "%Y-%m-%dT%H:%M:%SZ"
 
 @router.get("/predictions/irrigation")
 def pred_irrigation(noeud: str = "noeud2"):
-    try: p = moisture.predire(noeud)
-    except RuntimeError as e: raise HTTPException(503, str(e))
+    if len(db.history(noeud, limit=30)) < 30:
+        raise HTTPException(404, f"Pas assez de mesures pour {noeud} : au moins 30 sont nécessaires.")
+    try:
+        p = moisture.predire(noeud)
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+    except (KeyError, IndexError, ValueError):
+        raise HTTPException(404, f"Historique de {noeud} insuffisant pour une prévision.")
     now = datetime.now(timezone.utc)
     act, prevu = p["humidite_actuelle"], p[f"humidite_prevue_{moisture.HORIZON}min"]
     pente = (prevu - act) / moisture.HORIZON
@@ -169,6 +175,29 @@ def disease_risk(noeud: Optional[str] = None):
 def a_detect():
     try: return anomaly.detecter()
     except FileNotFoundError: raise HTTPException(503, "Modèle absent : lance python -m ml.train")
+
+
+def irrigation_auto():
+    r = _seuils()
+    if not r["mode_auto"]:
+        return
+    import fusion
+    h = fusion.humidite_sol()
+    if h["source"] != "capteur" or h["valeur"] is None:
+        return
+    cuve = min((m["niveau_cuve_pct"] for m in db.latest() if m["niveau_cuve_pct"] is not None), default=0)
+    dernier = db.last_pompe()
+    etat = dernier["action"] if dernier else "OFF"
+    if etat == "ON" and (h["valeur"] >= r["seuil_max"] or cuve < 10):
+        db.log_pompe("OFF", "auto")
+        publier_pompe("OFF")
+    elif etat != "ON" and h["valeur"] < r["seuil_min"] and cuve >= 10:
+        try: pluie = pluie_prevue_mm(LAT, LON, 1) >= 5
+        except Exception: pluie = False
+        if not pluie:
+            db.log_pompe("ON", "auto")
+            publier_pompe("ON")
+
 
 
 @router.websocket("/ws/live")

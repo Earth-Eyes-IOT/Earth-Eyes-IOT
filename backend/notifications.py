@@ -12,6 +12,7 @@ except ImportError:
     pass
 
 _etat, _pompe = {}, {}
+_critiques = set()
 
 def envoyer_alerte(titre, texte, parcelle="p1"):
     if not _ok:
@@ -38,14 +39,22 @@ def apres_mesure(m):
     if p: _pompe[n] = p
 
 def _boucle():
-    from ml import disease
-    from iot import _age_s
+    from ml import disease, anomaly
+    from iot import _age_s, irrigation_auto
+    _critiques.update(a["id"] for a in db.list_anomalies(50) if a["gravite"] == "critique")
     i = 0
     while True:
         time.sleep(15); i += 1
         try:
             for m in db.latest():
                 une_fois(f"off-{m['noeud']}", _age_s(m["ts"]) > 60, "Nœud hors ligne", f"{m['noeud']} ne répond plus")
+            irrigation_auto()
+            if i % 4 == 0:
+                anomaly.detecter()
+                for a in db.list_anomalies(20):
+                    if a["gravite"] == "critique" and a["id"] not in _critiques:
+                        _critiques.add(a["id"])
+                        envoyer_alerte(f"Anomalie critique : {a['type']}", f"{a['noeud']} : {a['message']}")
             if i % 20 == 0:
                 une_fois("maladie", disease.risque()["niveau"] == "eleve", "Risque de maladies élevé", "Conditions favorables aux maladies fongiques")
         except Exception as e:
