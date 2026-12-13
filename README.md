@@ -8,11 +8,11 @@ Le projet reprend nos modèles EarthEyes basés sur les données de la NASA (SMA
 
 ## Équipe
 
-| Membre | Partie |
+| Membre | Rôle |
 |---|---|
-| Youssra Haddouch | Application mobile (Flutter) |
-| Fatima Zahra Azzi | Backend, base de données, modèles ML, agent, notifications |
-| Ikram Ech-charqy | Réseau Cisco, MQTT, Raspberry Pi et maquette |
+| Youssra Haddouch | Application mobile en Flutter : les écrans (parcelle, irrigation, prévisions, assistant, historique, réglages), la connexion à l'API et au temps réel, la commande de la pompe, le mode simulation, les notifications et le design de l'application. |
+| Fatima Zahra Azzi | Backend en FastAPI : la réception et le stockage des mesures, les routes de l'API, les modèles ML (prévision de l'humidité du sol, risque de maladies, anomalies), l'intégration des modèles NASA existants, l'agent Gemini et l'envoi des notifications Firebase. |
+| Ikram Ech-charqy | Réseau et partie IoT : la topologie Cisco dans Packet Tracer (VLAN, DHCP, Wi-Fi, ACL, NAT), le broker MQTT sécurisé, le simulateur des nœuds, le script du Raspberry Pi, le câblage et l'étalonnage des capteurs de la maquette. |
 
 ## Fonctionnement
 
