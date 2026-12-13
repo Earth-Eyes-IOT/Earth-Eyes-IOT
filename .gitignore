@@ -33,3 +33,10 @@ Thumbs.db
 
 # Fichiers d'échange de commits
 *.bundle
+.env
+.venv/
+__pycache__/
+*.db
+*.h5
+*.jsonl
+.env*
