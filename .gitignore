@@ -1,7 +1,33 @@
 # Secrets
 .env
+.env.*
 *.env
+!.env.example
 secrets/
+
+# Clé de compte de service Firebase du serveur : secrète, jamais dans Git
+*firebase-adminsdk*.json
+serviceAccount*.json
+
+# Clés, certificats et mots de passe
+*.key
+*.crt
+*.pem
+*.csr
+*.srl
+*.p12
+*.pfx
+*.ppk
+**/passwd
+**/passwd.*
+**/mosquitto.passwd
+
+# Maquette IoT : secrets et captures locales
+/iot/.local/
+/iot/mqtt-config/auth/
+/iot/mqtt-config/certs/
+/hardware/captures-privees/
+/packet-tracer/captures-privees/
 
 # Python
 __pycache__/
@@ -10,6 +36,8 @@ __pycache__/
 venv/
 *.sqlite3
 *.db
+*.h5
+*.jsonl
 
 # Flutter / Dart
 mobile/.dart_tool/
@@ -20,9 +48,6 @@ mobile/.packages
 mobile/android/key.properties
 mobile/android/**/*.jks
 mobile/ios/Runner/GoogleService-Info.plist
-# Clé de compte de service Firebase du serveur : secrète, jamais dans Git
-*firebase-adminsdk*.json
-serviceAccount*.json
 
 # Éditeurs et système
 .idea/
@@ -33,10 +58,3 @@ Thumbs.db
 
 # Fichiers d'échange de commits
 *.bundle
-.env
-.venv/
-__pycache__/
-*.db
-*.h5
-*.jsonl
-.env*

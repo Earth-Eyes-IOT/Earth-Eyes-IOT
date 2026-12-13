@@ -1,0 +1,4 @@
+-r requirements.txt
+adafruit-circuitpython-ads1x15>=3.0,<4
+adafruit-circuitpython-dht>=4.0,<5
+gpiozero>=2.0,<3
