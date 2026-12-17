@@ -11,6 +11,7 @@ import '../models/previsions.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
 import '../widgets/aide.dart';
+import '../widgets/carte_localisation.dart';
 import '../widgets/carte_noeud.dart';
 import '../widgets/jauge_circulaire.dart';
 import 'historique_screen.dart';
@@ -135,6 +136,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  void _ouvrirReglages() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ReglagesScreen(onEnregistre: () => widget.onReglagesModifies?.call()),
+    ));
+  }
+
   Future<void> _modifierParcelle() async {
     final nouvelle = await Navigator.of(context).push<Parcelle>(MaterialPageRoute(
       builder: (_) => ParcelleScreen(api: widget.api, parcelle: _parcelle ?? const Parcelle()),
@@ -158,7 +165,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Ma parcelle'),
         actions: [
-          if (noeuds.isNotEmpty) _PastilleReseau(enLigne: enLigne, total: noeuds.length, onTap: _allerAuxNoeuds),
           IconButton(
             tooltip: 'Comment ça marche ?',
             icon: const Icon(Icons.help_outline),
@@ -167,9 +173,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             tooltip: 'Réglages',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ReglagesScreen(onEnregistre: () => widget.onReglagesModifies?.call()),
-            )),
+            onPressed: _ouvrirReglages,
           ),
           const SizedBox(width: 4),
         ],
@@ -185,15 +189,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (Config.donneesSimulees) ...[
+                    _BandeauSimulation(onConnecter: _ouvrirReglages),
+                    const SizedBox(height: 12),
+                  ],
                   if (_parcelle != null) ...[
                     _CarteParcelle(parcelle: _parcelle!, onModifier: _modifierParcelle),
                     const SizedBox(height: 10),
+                    if (_parcelle!.aPosition) ...[
+                      FenetreLocalisation(
+                        latitude: _parcelle!.latitude!,
+                        longitude: _parcelle!.longitude!,
+                        adresse: _parcelle!.adresse,
+                        onModifier: _modifierParcelle,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   ],
-                  if (Config.donneesSimulees)
+                  if (noeuds.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: Text('Mode simulation : les valeurs sont générées par l\'application.',
-                          style: Theme.of(context).textTheme.bodySmall),
+                      child: Row(
+                        children: [
+                          _PastilleReseau(enLigne: enLigne, total: noeuds.length, onTap: _allerAuxNoeuds),
+                          const Spacer(),
+                          if (principal != null)
+                            Text(
+                              'Mesuré ${_depuis(principal.timestamp)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
                     ),
                   if (_erreur != null) _Bandeau(texte: _erreur!),
                   if (principal == null && _erreur == null)
@@ -252,7 +278,6 @@ class _CarteParcelle extends StatelessWidget {
       (Icons.eco_outlined, parcelle.culture!),
       (Icons.square_foot, _surface(parcelle.surfaceIrrigueeM2!)),
       if (parcelle.typeSol != null) (Icons.landscape_outlined, parcelle.typeSol![0].toUpperCase() + parcelle.typeSol!.substring(1)),
-      (Icons.place_outlined, 'GPS'),
     ];
     return Card(
       margin: EdgeInsets.zero,
@@ -291,6 +316,53 @@ class _CarteParcelle extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// « à l'instant », « il y a 12 s », « il y a 3 min »…
+String _depuis(DateTime instant) {
+  final d = DateTime.now().difference(instant);
+  if (d.inSeconds < 5) return 'à l\'instant';
+  if (d.inMinutes < 1) return 'il y a ${d.inSeconds} s';
+  if (d.inHours < 1) return 'il y a ${d.inMinutes} min';
+  if (d.inDays < 1) return 'il y a ${d.inHours} h';
+  return 'le ${DateFormat('dd/MM HH:mm', 'fr_FR').format(instant)}';
+}
+
+/// Bandeau bien visible : les valeurs affichées sont des exemples.
+class _BandeauSimulation extends StatelessWidget {
+  final VoidCallback onConnecter;
+
+  const _BandeauSimulation({required this.onConnecter});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: Couleurs.attention.withAlpha(30),
+        border: Border.all(color: Couleurs.attention.withAlpha(120)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.science_outlined, color: Couleurs.attention),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Données d\'exemple',
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: Couleurs.attention)),
+                Text('Pas reliées à de vrais capteurs', style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          TextButton(onPressed: onConnecter, child: const Text('Connecter')),
+        ],
       ),
     );
   }
@@ -448,9 +520,10 @@ class _CarteSol extends StatelessWidget {
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
+                  child: FilledButton.icon(
                     onPressed: onArroser,
-                    child: Text(mesure.pompeEnMarche ? 'Voir l\'irrigation' : 'Arroser maintenant'),
+                    icon: Icon(mesure.pompeEnMarche ? Icons.water_drop : Icons.water_drop_outlined, size: 18),
+                    label: Text(mesure.pompeEnMarche ? 'Irrigation' : 'Arroser'),
                   ),
                 ),
               ],

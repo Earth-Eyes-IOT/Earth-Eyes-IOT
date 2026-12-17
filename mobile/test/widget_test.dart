@@ -205,7 +205,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Ma parcelle'), findsOneWidget);
-    expect(find.text('Arroser maintenant'), findsOneWidget);
+    expect(find.text('Arroser'), findsOneWidget);
+    expect(find.text('Données d\'exemple'), findsOneWidget);
     expect(find.text('Humidité air'), findsOneWidget);
 
     // Ouverture de l'onglet Irrigation.

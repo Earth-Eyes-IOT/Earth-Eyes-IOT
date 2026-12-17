@@ -28,6 +28,10 @@ dependencies:
   path_provider: ^2.1.4
   # Position GPS de la parcelle
   geolocator: ^14.0.0
+  # Carte de la parcelle (OpenStreetMap, sans clé) et itinéraire dans Maps
+  flutter_map: ^8.1.0
+  latlong2: ^0.9.1
+  url_launcher: ^6.3.0
 
 # path_provider_foundation 2.6+ (iOS) exige les « native assets » de Flutter, encore expérimentaux :
 # on garde la version précédente, identique pour Android.

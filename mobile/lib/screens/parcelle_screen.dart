@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/parcelle.dart';
 import '../services/api_service.dart';
+import '../services/geocodage.dart';
 import '../theme.dart';
+import '../widgets/carte_localisation.dart';
 
 /// Description de la parcelle : culture, sol, surfaces et position GPS.
 class ParcelleScreen extends StatefulWidget {
@@ -31,8 +35,11 @@ class _ParcelleScreenState extends State<ParcelleScreen> {
       ? widget.parcelle.culture
       : (widget.parcelle.culture == null ? null : 'Autre');
   late String? _typeSol = widget.parcelle.typeSol;
+  late String? _adresse = widget.parcelle.adresse;
+  final _carte = MapController();
   bool _localisation = false;
   bool _enregistrement = false;
+  int _rechercheAdresse = 0;
 
   static String _texte(double? v) =>
       v == null ? '' : (v == v.roundToDouble() ? v.round().toString() : v.toString().replaceAll('.', ','));
@@ -45,6 +52,21 @@ class _ParcelleScreenState extends State<ParcelleScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Place le repère, recentre la carte et cherche l'adresse.
+  void _placer(double lat, double lon, {bool recentrer = false}) {
+    setState(() {
+      _latitude.text = lat.toStringAsFixed(6);
+      _longitude.text = lon.toStringAsFixed(6);
+      _adresse = null;
+    });
+    if (recentrer) _carte.move(LatLng(lat, lon), 17);
+    final numero = ++_rechercheAdresse;
+    adresseDe(lat, lon).then((a) {
+      // Ignore une réponse arrivée après un nouveau déplacement du repère.
+      if (mounted && numero == _rechercheAdresse) setState(() => _adresse = a);
+    });
   }
 
   void _signaler(String texte) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
@@ -65,11 +87,8 @@ class _ParcelleScreenState extends State<ParcelleScreen> {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
       );
-      setState(() {
-        _latitude.text = position.latitude.toStringAsFixed(6);
-        _longitude.text = position.longitude.toStringAsFixed(6);
-      });
-      _signaler('Position enregistrée (précision ${position.accuracy.round()} m).');
+      _placer(position.latitude, position.longitude, recentrer: true);
+      _signaler('Position trouvée (à ${position.accuracy.round()} m près).');
     } catch (e) {
       _signaler('Position introuvable. Réessayez dehors ou saisissez-la.');
     } finally {
@@ -88,6 +107,7 @@ class _ParcelleScreenState extends State<ParcelleScreen> {
       typeSol: _typeSol,
       latitude: _nombre(_latitude.text),
       longitude: _nombre(_longitude.text),
+      adresse: _adresse,
     );
     setState(() => _enregistrement = true);
     var serveurAJour = true;
@@ -216,6 +236,40 @@ class _ParcelleScreenState extends State<ParcelleScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: CarteParcelle(
+                      controleur: _carte,
+                      latitude: _nombre(_latitude.text),
+                      longitude: _nombre(_longitude.text),
+                      hauteur: 220,
+                      onTap: (lat, lon) => _placer(lat, lon),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.touch_app_outlined, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text('Touchez la carte pour placer la parcelle', style: theme.textTheme.bodySmall)),
+                    ],
+                  ),
+                  if (_nombre(_latitude.text) != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on, size: 18, color: Couleurs.critique),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _adresse ?? '${_latitude.text}, ${_longitude.text}',
+                            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   FilledButton.tonalIcon(
                     onPressed: _localisation ? null : _maPosition,
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -224,41 +278,59 @@ class _ParcelleScreenState extends State<ParcelleScreen> {
                         : const Icon(Icons.my_location),
                     label: Text(_localisation ? 'Recherche…' : 'Utiliser ma position'),
                   ),
-                  const SizedBox(height: 4),
-                  Text('Placez-vous dans la parcelle, ou saisissez les coordonnées :',
-                      style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _latitude,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) return null;
-                            final n = _nombre(v);
-                            return n == null || n < -90 || n > 90 ? 'Invalide' : null;
-                          },
-                          decoration: const InputDecoration(labelText: 'Latitude', border: OutlineInputBorder()),
+                  Theme(
+                    data: theme.copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Saisir les coordonnées', style: theme.textTheme.bodyMedium),
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _latitude,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                onChanged: (_) => setState(() => _adresse = null),
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return null;
+                                  final n = _nombre(v);
+                                  return n == null || n < -90 || n > 90 ? 'Invalide' : null;
+                                },
+                                decoration: const InputDecoration(labelText: 'Latitude', border: OutlineInputBorder()),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _longitude,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                onChanged: (_) => setState(() => _adresse = null),
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return null;
+                                  final n = _nombre(v);
+                                  return n == null || n < -180 || n > 180 ? 'Invalide' : null;
+                                },
+                                decoration: const InputDecoration(labelText: 'Longitude', border: OutlineInputBorder()),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _longitude,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) return null;
-                            final n = _nombre(v);
-                            return n == null || n < -180 || n > 180 ? 'Invalide' : null;
-                          },
-                          decoration: const InputDecoration(labelText: 'Longitude', border: OutlineInputBorder()),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () {
+                              final lat = _nombre(_latitude.text);
+                              final lon = _nombre(_longitude.text);
+                              if (lat != null && lon != null) _placer(lat, lon, recentrer: true);
+                            },
+                            icon: const Icon(Icons.map_outlined),
+                            label: const Text('Afficher sur la carte'),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text('Sert à la météo et aux données satellite.', style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
