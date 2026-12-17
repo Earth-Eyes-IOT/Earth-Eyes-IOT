@@ -12,7 +12,20 @@
           "package_name": "ma.eartheyes.earth_eyes_iot"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "487026602054-kvid840e4e108ns0paqdog7hdek1r40b.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ma.eartheyes.earth_eyes_iot",
+            "certificate_hash": "2a81c8d580d06ceac66a3777f052f3f5cb569a67"
+          }
+        },
+        {
+          "client_id": "487026602054-8nqjc7tb65g1mhm5ofktbr83ks81h4ob.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB0xV0lV860qGbhYRIsoZmo41Ko_69rIYs"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "487026602054-8nqjc7tb65g1mhm5ofktbr83ks81h4ob.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
