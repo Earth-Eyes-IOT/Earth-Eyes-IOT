@@ -224,6 +224,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.chat_bubble_outline));
     await tester.pumpAndSettle();
     expect(find.text('Assistant de la parcelle'), findsOneWidget);
+    await tester.ensureVisible(find.text('Y a-t-il des anomalies ?'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Y a-t-il des anomalies ?'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
