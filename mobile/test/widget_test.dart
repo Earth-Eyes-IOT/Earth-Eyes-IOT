@@ -210,19 +210,19 @@ void main() {
     expect(find.text('Humidité air'), findsOneWidget);
 
     // Ouverture de l'onglet Irrigation.
-    await tester.tap(find.byIcon(Icons.water_drop_outlined));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.water_drop_outlined)));
     await tester.pumpAndSettle();
     expect(find.text('Mode automatique'), findsOneWidget);
 
     // Ouverture de l'onglet Prévisions.
-    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.insights_outlined)));
     await tester.pumpAndSettle();
     expect(find.text('Prévisions et alertes'), findsOneWidget);
     expect(find.text('En résumé'), findsOneWidget);
     expect(find.text('Irrigation – Nœud 1 – maquette'), findsOneWidget);
 
     // Ouverture de l'onglet Assistant et question sur les anomalies.
-    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(Icons.chat_bubble_outline)));
     await tester.pumpAndSettle();
     expect(find.text('Assistant de la parcelle'), findsOneWidget);
     await tester.ensureVisible(find.text('Y a-t-il des anomalies ?'));
