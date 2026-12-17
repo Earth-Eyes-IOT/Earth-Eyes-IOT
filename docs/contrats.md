@@ -168,6 +168,25 @@ Réponse :
 }
 ```
 
+### Photo et message vocal (champs facultatifs)
+
+L'application peut joindre une photo (diagnostic des maladies) ou un message vocal :
+
+```json
+{
+  "question": "Analyse cette photo de ma plante : y a-t-il une maladie, un ravageur ou une carence ? Que dois-je faire ?",
+  "history": [],
+  "context": {"parcelle": "p1", "source": "application_mobile"},
+  "image": {"mime_type": "image/jpeg", "data": "<base64>"},
+  "audio": {"mime_type": "audio/wav", "data": "<base64>"}
+}
+```
+
+- `image` : JPEG ou PNG, 1280 px maximum (quelques centaines de Ko).
+- `audio` : WAV mono 16 kHz, 60 s maximum. Avec un message vocal, `question` est vide : la question est dans l'audio.
+- Les deux formats sont lus directement par Gemini (`inline_data` avec `mime_type` et `data`).
+- La réponse garde le même format.
+
 - `response` peut contenir du **gras** (`**texte**`) et des listes (`- élément`), affichés par l'application.
 - Pour démarrer ou arrêter la pompe, l'agent **ne commande jamais directement** : il renvoie
   `"ui_action": "confirmer_pompe"` et `"ui_payload": {"action": "ON"}` (ou `"OFF"`).
@@ -247,3 +266,46 @@ Correspond à l'étape 5 de `docs/pipeline-backend.md`.
 
 `source` : `capteur`, `smap`, `nasa_power`, `capteur+nasa_power`, `soilgrids` ou `defaut`.
 L'application affiche chaque entrée avec une couleur selon sa source.
+
+## 9. Authentification
+
+L'application oblige l'utilisateur à se connecter (e-mail et mot de passe, ou compte Google) avec
+**Firebase Authentication**, dans le projet Firebase `earth-eyes-iot`.
+
+Chaque requête de l'application porte le jeton Firebase de l'utilisateur :
+
+```
+Authorization: Bearer <jeton Firebase>
+```
+
+Le WebSocket ne permet pas d'en-tête : le jeton est passé dans l'adresse, `/ws/live?token=<jeton Firebase>`.
+
+Le serveur vérifie le jeton avec `firebase_admin.auth.verify_id_token(jeton)` (même clé de compte de service
+que pour les notifications) et répond **401** si le jeton est absent ou invalide. Le jeton expire au bout d'une
+heure ; l'application le renouvelle automatiquement.
+
+Les routes appelées par le pont MQTT (`POST /sensors`, `POST /nodes/statut`, `POST /anomalies`) ne viennent
+pas de l'application : elles peuvent être protégées par une clé partagée dans `.env` plutôt que par Firebase.
+
+## 10. Description de la parcelle : `GET` / `POST /settings/parcel`
+
+Remplie par l'utilisateur dans l'application (écran « Ma parcelle »).
+
+```json
+{
+  "parcelle": "p1",
+  "nom": "Champ du nord",
+  "culture": "Blé",
+  "surface_totale_m2": 500,
+  "surface_irriguee_m2": 120,
+  "type_sol": "limoneux",
+  "latitude": 33.89,
+  "longitude": -5.55
+}
+```
+
+- Tous les champs sauf `parcelle` et `nom` peuvent être `null` (pas encore renseignés).
+- `type_sol` : `argileux`, `limoneux` ou `sableux`.
+- `latitude` / `longitude` remplacent `FARM_LAT` / `FARM_LON` pour la météo et les données NASA.
+- `surface_irriguee_m2` permet de convertir un apport en litres (1 mm = 1 L/m²).
+- `GET` renvoie le même objet. Tant que la route n'existe pas, l'application garde la parcelle sur le téléphone.

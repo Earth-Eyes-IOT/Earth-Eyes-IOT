@@ -1,7 +1,32 @@
 /// Modèles du chat avec l'agent IA (format de POST /chat, docs/contrats.md section 6).
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 enum RoleMessage { utilisateur, assistant }
+
+/// Photo ou message vocal joint à une question.
+class PieceJointe {
+  final Uint8List octets;
+
+  /// Type du fichier, par exemple « image/jpeg » ou « audio/wav ».
+  final String type;
+
+  /// Fichier sur le téléphone (pour l'afficher ou le réécouter dans la conversation).
+  final String? chemin;
+
+  /// Durée d'un message vocal.
+  final Duration? duree;
+
+  const PieceJointe({required this.octets, required this.type, this.chemin, this.duree});
+
+  bool get estImage => type.startsWith('image/');
+  bool get estAudio => type.startsWith('audio/');
+
+  /// Format envoyé au serveur (docs/contrats.md section 6).
+  Map<String, dynamic> toJson() => {'mime_type': type, 'data': base64Encode(octets)};
+}
 
 /// Outil scientifique appelé par l'agent pour construire sa réponse.
 class OutilExecute {
@@ -50,6 +75,12 @@ class MessageChat {
   final Map<String, dynamic>? donneesAction;
   final DateTime instant;
 
+  /// Photo jointe par l'utilisateur.
+  final PieceJointe? image;
+
+  /// Message vocal enregistré par l'utilisateur.
+  final PieceJointe? audio;
+
   /// Vrai une fois que l'utilisateur a confirmé ou refusé l'action proposée.
   bool actionTraitee;
 
@@ -61,6 +92,8 @@ class MessageChat {
     this.donneesAction,
     DateTime? instant,
     this.actionTraitee = false,
+    this.image,
+    this.audio,
   }) : instant = instant ?? DateTime.now();
 
   factory MessageChat.depuisReponse(ReponseAgent r) => MessageChat(
@@ -74,6 +107,10 @@ class MessageChat {
   /// Format attendu par l'agent pour l'historique.
   Map<String, dynamic> versHistorique() => {
         'role': role == RoleMessage.utilisateur ? 'user' : 'assistant',
-        'content': texte,
+        'content': [
+          if (image != null) '[photo envoyée]',
+          if (audio != null) '[message vocal]',
+          if (texte.isNotEmpty) texte,
+        ].join(' '),
       };
 }

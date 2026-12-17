@@ -6,12 +6,15 @@ import 'package:intl/intl.dart';
 
 import '../config.dart';
 import '../models/mesure.dart';
+import '../models/parcelle.dart';
 import '../models/previsions.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
+import '../widgets/aide.dart';
 import '../widgets/carte_noeud.dart';
 import '../widgets/jauge_circulaire.dart';
 import 'historique_screen.dart';
+import 'parcelle_screen.dart';
 import 'reglages_screen.dart';
 
 /// Écran principal « Ma parcelle » : jauges du nœud de la maquette, courbe des 24 h,
@@ -44,6 +47,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   PrevisionIrrigation? _prevision;
   RisqueMaladie? _risque;
   List<Anomalie>? _anomalies;
+  Parcelle? _parcelle;
   StreamSubscription<Mesure>? _abonnement;
   Timer? _rafraichissement;
   String? _erreur;
@@ -102,6 +106,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     await Future.wait([
       essayer(() async {
+        final p = await widget.api.lireParcelle();
+        if (mounted) setState(() => _parcelle = p);
+      }),
+      essayer(() async {
         final p = await widget.api.previsionIrrigation();
         if (mounted) setState(() => _prevision = p);
       }),
@@ -127,6 +135,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
+  Future<void> _modifierParcelle() async {
+    final nouvelle = await Navigator.of(context).push<Parcelle>(MaterialPageRoute(
+      builder: (_) => ParcelleScreen(api: widget.api, parcelle: _parcelle ?? const Parcelle()),
+    ));
+    if (nouvelle != null && mounted) setState(() => _parcelle = nouvelle);
+  }
+
   void _ouvrirHistorique(String noeud) {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => HistoriqueScreen(api: widget.api, noeud: noeud, nomNoeud: CarteNoeud.nomNoeud(noeud)),
@@ -144,6 +159,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: const Text('Ma parcelle'),
         actions: [
           if (noeuds.isNotEmpty) _PastilleReseau(enLigne: enLigne, total: noeuds.length, onTap: _allerAuxNoeuds),
+          IconButton(
+            tooltip: 'Comment ça marche ?',
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => afficherCommentCaMarche(context),
+          ),
           IconButton(
             tooltip: 'Réglages',
             icon: const Icon(Icons.settings_outlined),
@@ -165,6 +185,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_parcelle != null) ...[
+                    _CarteParcelle(parcelle: _parcelle!, onModifier: _modifierParcelle),
+                    const SizedBox(height: 10),
+                  ],
                   if (Config.donneesSimulees)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -192,6 +216,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// Résumé de la parcelle suivie : à quoi correspondent les mesures affichées.
+class _CarteParcelle extends StatelessWidget {
+  final Parcelle parcelle;
+  final VoidCallback onModifier;
+
+  const _CarteParcelle({required this.parcelle, required this.onModifier});
+
+  static String _surface(double m2) => m2 >= 10000
+      ? '${(m2 / 10000).toStringAsFixed(2).replaceAll('.', ',')} ha'
+      : '${m2.round()} m²';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (!parcelle.estComplete) {
+      return Card(
+        margin: EdgeInsets.zero,
+        color: theme.colorScheme.primaryContainer,
+        child: ListTile(
+          leading: const Icon(Icons.edit_location_alt_outlined),
+          title: const Text('Décrivez votre parcelle'),
+          subtitle: const Text('Culture, surface et position'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onModifier,
+        ),
+      );
+    }
+    final infos = <(IconData, String)>[
+      (Icons.eco_outlined, parcelle.culture!),
+      (Icons.square_foot, _surface(parcelle.surfaceIrrigueeM2!)),
+      if (parcelle.typeSol != null) (Icons.landscape_outlined, parcelle.typeSol![0].toUpperCase() + parcelle.typeSol!.substring(1)),
+      (Icons.place_outlined, 'GPS'),
+    ];
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onModifier,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(parcelle.nom, style: theme.textTheme.titleMedium, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        for (final (icone, texte) in infos)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icone, size: 16, color: Couleurs.olive),
+                              const SizedBox(width: 4),
+                              Text(texte, style: theme.textTheme.bodyMedium),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.edit_outlined, size: 20),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -311,7 +410,15 @@ class _CarteSol extends StatelessWidget {
       ),
       child: Row(
         children: [
-          JaugeCirculaire(
+          GestureDetector(
+            onTap: () => afficherAide(
+              context,
+              icone: Icons.grass,
+              titre: 'Humidité du sol',
+              texte: 'L\'eau dans la terre, mesurée par le capteur planté dans la parcelle. '
+                  'Sous ${seuilBas.round()} %, les plantes ont soif.',
+            ),
+            child: JaugeCirculaire(
             valeur: h,
             seuil: seuilBas,
             taille: 136,
@@ -328,6 +435,7 @@ class _CarteSol extends StatelessWidget {
                 Text('humidité du sol', style: theme.textTheme.labelSmall),
               ],
             ),
+          ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -369,7 +477,9 @@ class _PetitesJauges extends StatelessWidget {
       children: [
         Expanded(
           child: _PetiteJauge(
-            titre: 'Cuve',
+            titre: 'Réserve d\'eau',
+            aide: 'Eau qui reste dans la cuve d\'arrosage. À 10 %, il faut la remplir.',
+            icone: Icons.water,
             valeur: cuve,
             texte: cuve == null ? '—' : '${cuve.round()}%',
             couleur: cuve != null && cuve <= 10 ? Couleurs.critique : Couleurs.eau,
@@ -379,7 +489,9 @@ class _PetitesJauges extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: _PetiteJauge(
-            titre: 'Air',
+            titre: 'Température',
+            aide: 'Température de l\'air autour des plantes.',
+            icone: Icons.thermostat,
             valeur: temperature,
             max: 45,
             texte: temperature == null ? '—' : '${temperature.round()}°',
@@ -391,6 +503,8 @@ class _PetitesJauges extends StatelessWidget {
         Expanded(
           child: _PetiteJauge(
             titre: 'Humidité air',
+            aide: 'Humidité de l\'air. Au-dessus de 85 %, les maladies des feuilles se développent plus facilement.',
+            icone: Icons.cloud_outlined,
             valeur: humiditeAir,
             texte: humiditeAir == null ? '—' : '${humiditeAir.round()}%',
             couleur: humiditeAir != null && humiditeAir > 85 ? Couleurs.attention : Couleurs.air,
@@ -404,6 +518,8 @@ class _PetitesJauges extends StatelessWidget {
 
 class _PetiteJauge extends StatelessWidget {
   final String titre;
+  final String aide;
+  final IconData icone;
   final double? valeur;
   final double max;
   final String texte;
@@ -412,6 +528,8 @@ class _PetiteJauge extends StatelessWidget {
 
   const _PetiteJauge({
     required this.titre,
+    required this.aide,
+    required this.icone,
     required this.valeur,
     this.max = 100,
     required this.texte,
@@ -424,7 +542,10 @@ class _PetiteJauge extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => afficherAide(context, icone: icone, titre: titre, texte: aide),
+        child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         child: Column(
           children: [
@@ -442,6 +563,7 @@ class _PetiteJauge extends StatelessWidget {
             Text(titre, style: theme.textTheme.labelLarge, textAlign: TextAlign.center),
           ],
         ),
+      ),
       ),
     );
   }

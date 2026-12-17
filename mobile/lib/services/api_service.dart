@@ -1,6 +1,7 @@
 import '../config.dart';
 import '../models/chat.dart';
 import '../models/mesure.dart';
+import '../models/parcelle.dart';
 import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
 import 'http_api_service.dart';
@@ -43,7 +44,19 @@ abstract class ApiService {
   Future<Rendement> rendement();
 
   /// Envoie une question à l'agent IA, avec l'historique de la conversation.
-  Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique);
+  /// [image] : photo de plante à analyser (maladies). [audio] : message vocal.
+  Future<ReponseAgent> envoyerQuestion(
+    String question,
+    List<MessageChat> historique, {
+    PieceJointe? image,
+    PieceJointe? audio,
+  });
+
+  /// Description de la parcelle (nom, culture, surfaces, position GPS).
+  Future<Parcelle> lireParcelle();
+
+  /// Enregistre la description de la parcelle sur le serveur.
+  Future<void> enregistrerParcelle(Parcelle parcelle);
 
   void fermer();
 

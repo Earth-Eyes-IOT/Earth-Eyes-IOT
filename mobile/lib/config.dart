@@ -6,6 +6,10 @@ class Config {
   static const _cleSimulation = 'donnees_simulees';
   static const _cleServeur = 'adresse_serveur';
   static const _cleTheme = 'theme';
+  static const _cleEmpreinte = 'empreinte';
+
+  /// Demander l'empreinte (ou le code du téléphone) à l'ouverture de l'application.
+  static bool empreinte = false;
 
   /// Apparence : clair (par défaut), sombre, ou celle du téléphone.
   static ThemeMode theme = ThemeMode.light;
@@ -50,10 +54,22 @@ class Config {
       final prefs = await SharedPreferences.getInstance();
       donneesSimulees = prefs.getBool(_cleSimulation) ?? donneesSimulees;
       apiBaseUrl = prefs.getString(_cleServeur) ?? apiBaseUrl;
+      empreinte = prefs.getBool(_cleEmpreinte) ?? empreinte;
       final nomTheme = prefs.getString(_cleTheme);
       theme = ThemeMode.values.firstWhere((m) => m.name == nomTheme, orElse: () => theme);
     } catch (_) {
       // Réglages indisponibles : on garde les valeurs par défaut.
+    }
+  }
+
+  /// Active ou désactive le déverrouillage par empreinte.
+  static Future<void> enregistrerEmpreinte(bool active) async {
+    empreinte = active;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_cleEmpreinte, active);
+    } catch (_) {
+      // Stockage indisponible : réglage gardé en mémoire.
     }
   }
 

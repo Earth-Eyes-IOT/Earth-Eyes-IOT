@@ -6,6 +6,10 @@ Application Flutter (Android) de la parcelle connectée.
 
 | Écran | État |
 |---|---|
+| Connexion obligatoire : e-mail et mot de passe, ou compte Google (Firebase Authentication) | ✅ |
+| Déverrouillage par empreinte (ou code du téléphone), activable dans les Réglages | ✅ |
+| Ma parcelle : nom, culture, type de sol, surfaces, position GPS | ✅ |
+| Aide « Comment ça marche ? » (icône ?) et explication de chaque valeur en la touchant | ✅ |
 | Capteurs en direct (3 nœuds, en ligne / hors ligne) | ✅ |
 | Irrigation : pompe, mode automatique, seuils, niveau de la cuve | ✅ |
 | Historique (graphiques sur 1 h, 24 h, 7 j) : toucher la carte d'un nœud | ✅ |
@@ -13,6 +17,7 @@ Application Flutter (Android) de la parcelle connectée.
 | Réglages : mode simulation et adresse du serveur modifiables dans l'application (icône ⚙ du tableau de bord) | ✅ |
 | Notifications : push Firebase (application fermée) + alertes locales (cuve, sol sec, risque, anomalies, nœud hors ligne) | ✅ |
 | Assistant : chat avec l'agent IA, outils utilisés, confirmation avant de démarrer la pompe | ✅ |
+| Assistant : photo d'une feuille (diagnostic des maladies) et messages vocaux | ✅ |
 
 ## Identité visuelle
 
@@ -40,6 +45,26 @@ Ensuite, dans `android/app/src/main/AndroidManifest.xml`, ajouter :
 
 - avant la balise `<application>` : `<uses-permission android:name="android.permission.INTERNET"/>`
 - dans la balise `<application ...>` : `android:usesCleartextTraffic="true"` (le serveur de la maquette est en HTTP)
+
+## Connexion (Firebase Authentication)
+
+À faire une seule fois dans la [console Firebase](https://console.firebase.google.com/), projet `earth-eyes-iot` :
+
+1. **Authentication** → **Commencer** → onglet **Mode de connexion** : activer **Adresse e-mail/Mot de passe**
+   et **Google**.
+2. Récupérer l'empreinte SHA-1 du PC qui compile l'application :
+   ```powershell
+   cd mobile\android
+   .\gradlew signingReport
+   ```
+   Copier la ligne `SHA1` de la variante `debug`.
+3. **Paramètres du projet** → application Android → **Ajouter une empreinte** → coller la SHA-1.
+4. Retélécharger `google-services.json` et remplacer `android/app/google-services.json`.
+
+Chaque PC qui compile l'application doit ajouter sa propre SHA-1, sinon la connexion Google échoue
+(la connexion par e-mail fonctionne quand même).
+
+Le serveur reçoit le jeton de l'utilisateur dans l'en-tête `Authorization` (voir `docs/contrats.md`, section 9).
 
 ## Notifications (Firebase)
 

@@ -1,6 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Messages vocaux de l'assistant -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Position GPS de la parcelle -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Déverrouillage par empreinte -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
         android:label="Earth-Eyes IoT"
         android:usesCleartextTraffic="true"
