@@ -1,17 +1,103 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:earth_eyes_iot/config.dart';
 import 'package:earth_eyes_iot/main.dart';
 import 'package:earth_eyes_iot/models/mesure.dart';
+import 'package:earth_eyes_iot/models/parcelle.dart';
 import 'package:earth_eyes_iot/models/previsions.dart';
 import 'package:earth_eyes_iot/models/reglages_irrigation.dart';
+import 'package:earth_eyes_iot/services/auth_service.dart';
 import 'package:earth_eyes_iot/services/mock_api_service.dart';
+
+/// Connexion simulée, sans Firebase.
+class FauxAuth implements ServiceAuth {
+  @override
+  Utilisateur? utilisateur;
+  final _changements = StreamController<Utilisateur?>.broadcast();
+
+  FauxAuth({this.utilisateur});
+
+  @override
+  Stream<Utilisateur?> get changements async* {
+    yield utilisateur;
+    yield* _changements.stream;
+  }
+
+  @override
+  Future<void> connexionEmail(String email, String motDePasse) async {
+    utilisateur = Utilisateur(id: '1', email: email);
+    _changements.add(utilisateur);
+  }
+
+  @override
+  Future<void> inscriptionEmail(String email, String motDePasse) => connexionEmail(email, motDePasse);
+
+  @override
+  Future<void> connexionGoogle() async => throw const ErreurAuth('Connexion Google annulée.');
+
+  @override
+  Future<void> motDePasseOublie(String email) async {}
+
+  @override
+  Future<void> deconnexion() async {
+    utilisateur = null;
+    _changements.add(null);
+  }
+
+  @override
+  Future<String?> jeton() async => utilisateur == null ? null : 'jeton-test';
+}
 
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('fr_FR');
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('La parcelle se lit et s\'écrit au format du contrat', () {
+    final p = Parcelle.fromJson({
+      'nom': 'Champ du nord',
+      'culture': 'Blé',
+      'surface_totale_m2': 500,
+      'surface_irriguee_m2': '120',
+      'type_sol': 'limoneux',
+      'latitude': 33.89,
+      'longitude': -5.55,
+    });
+    expect(p.estComplete, isTrue);
+    expect(p.surfaceIrrigueeM2, 120);
+    expect(p.litresPour(5), 600);
+    expect(p.toJson()['parcelle'], 'p1');
+    expect(const Parcelle().estComplete, isFalse);
+  });
+
+  testWidgets('Sans compte, seul l\'écran de connexion est visible', (tester) async {
+    final auth = FauxAuth();
+    await tester.pumpWidget(EarthEyesApp(api: MockApiService(), auth: auth));
+    await tester.pump();
+
+    expect(find.text('Continuer avec Google'), findsOneWidget);
+    expect(find.text('Ma parcelle'), findsNothing);
+
+    // Formulaire vide : messages d'erreur.
+    await tester.tap(find.text('Se connecter'));
+    await tester.pump();
+    expect(find.text('Saisissez votre e-mail.'), findsOneWidget);
+
+    // Connexion : l'application s'ouvre.
+    await tester.enterText(find.byType(TextFormField).at(0), 'test@exemple.ma');
+    await tester.enterText(find.byType(TextFormField).at(1), 'motdepasse1');
+    await tester.tap(find.text('Se connecter'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Ma parcelle'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
   });
 
   test('Une mesure se lit depuis le JSON du contrat', () {
@@ -113,7 +199,9 @@ void main() {
   });
 
   testWidgets('Le tableau de bord affiche les nœuds simulés', (tester) async {
-    await tester.pumpWidget(EarthEyesApp(api: MockApiService()));
+    final auth = FauxAuth(utilisateur: const Utilisateur(id: '1', email: 'test@exemple.ma'));
+    await tester.pumpWidget(EarthEyesApp(api: MockApiService(), auth: auth));
+    await tester.pump();
     await tester.pump();
 
     expect(find.text('Ma parcelle'), findsOneWidget);

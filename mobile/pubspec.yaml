@@ -17,6 +17,17 @@ dependencies:
   firebase_messaging: ^17.0.0
   flutter_local_notifications: ^22.0.0
   shared_preferences: ^2.3.0
+  # Connexion et sécurité
+  firebase_auth: any
+  google_sign_in: ^7.1.0
+  local_auth: ^2.3.0
+  # Assistant : photos et messages vocaux
+  image_picker: ^1.1.2
+  record: ^6.0.0
+  audioplayers: ^6.1.0
+  path_provider: ^2.1.4
+  # Position GPS de la parcelle
+  geolocator: ^14.0.0
 
 dev_dependencies:
   flutter_test:

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../services/auth_service.dart';
+import 'verrou_screen.dart';
 
 /// Réglages : mode simulation et adresse du serveur, sans recompiler l'application.
 class ReglagesScreen extends StatefulWidget {
@@ -19,6 +21,7 @@ enum _EtatTest { aucun, enCours, reussi, echoue }
 class _ReglagesScreenState extends State<ReglagesScreen> {
   late bool _simulation = Config.donneesSimulees;
   late ThemeMode _apparence = Config.theme;
+  late bool _empreinte = Config.empreinte;
   late final _adresse = TextEditingController(text: Config.apiBaseUrl);
   _EtatTest _test = _EtatTest.aucun;
   String _messageTest = '';
@@ -29,6 +32,36 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
     super.dispose();
   }
 
+  Future<void> _changerEmpreinte(bool active) async {
+    if (active) {
+      if (!await Verrou.disponible()) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ajoutez d\'abord une empreinte ou un code dans les paramètres du téléphone.')),
+        );
+        return;
+      }
+      // Vérifie que l'empreinte fonctionne avant de l'activer.
+      if (!await Verrou.deverrouiller()) return;
+    }
+    await Config.enregistrerEmpreinte(active);
+    if (mounted) setState(() => _empreinte = active);
+  }
+
+  Future<void> _deconnexion() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Se déconnecter ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Se déconnecter')),
+        ],
+      ),
+    );
+    if (ok == true) await ServiceAuth.actuel?.deconnexion();
+  }
+
   Future<void> _tester() async {
     final adresse = Config.normaliserAdresse(_adresse.text);
     setState(() {
@@ -36,7 +69,11 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
       _messageTest = '';
     });
     try {
-      final r = await http.get(Uri.parse('$adresse/nodes')).timeout(const Duration(seconds: 5));
+      final jeton = await ServiceAuth.actuel?.jeton().catchError((_) => null);
+      final r = await http.get(
+        Uri.parse('$adresse/nodes'),
+        headers: {if (jeton != null) 'Authorization': 'Bearer $jeton'},
+      ).timeout(const Duration(seconds: 5));
       if (!mounted) return;
       setState(() {
         _test = r.statusCode >= 200 && r.statusCode < 300 ? _EtatTest.reussi : _EtatTest.echoue;
@@ -69,6 +106,21 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (ServiceAuth.actuel?.utilisateur != null) _CarteCompte(
+            utilisateur: ServiceAuth.actuel!.utilisateur!,
+            onDeconnexion: _deconnexion,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.fingerprint),
+              title: const Text('Empreinte'),
+              subtitle: const Text('Demandée à l\'ouverture'),
+              value: _empreinte,
+              onChanged: _changerEmpreinte,
+            ),
+          ),
+          const SizedBox(height: 8),
           Card(
             child: SwitchListTile(
               title: const Text('Données simulées'),
@@ -178,6 +230,50 @@ class _ReglagesScreenState extends State<ReglagesScreen> {
             label: const Text('Enregistrer'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CarteCompte extends StatelessWidget {
+  final Utilisateur utilisateur;
+  final VoidCallback onDeconnexion;
+
+  const _CarteCompte({required this.utilisateur, required this.onDeconnexion});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final initiale = utilisateur.nomAffiche.isEmpty ? '?' : utilisateur.nomAffiche[0].toUpperCase();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: theme.colorScheme.primaryContainer,
+              foregroundImage: utilisateur.photo != null ? NetworkImage(utilisateur.photo!) : null,
+              child: Text(initiale, style: theme.textTheme.titleMedium),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(utilisateur.nomAffiche, style: theme.textTheme.titleMedium, overflow: TextOverflow.ellipsis),
+                  if (utilisateur.email != null)
+                    Text(utilisateur.email!, style: theme.textTheme.bodySmall, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onDeconnexion,
+              icon: const Icon(Icons.logout),
+              label: const Text('Sortir'),
+            ),
+          ],
+        ),
       ),
     );
   }

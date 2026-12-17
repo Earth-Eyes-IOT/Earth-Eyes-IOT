@@ -4,6 +4,7 @@ import 'dart:math';
 import '../config.dart';
 import '../models/chat.dart';
 import '../models/mesure.dart';
+import '../models/parcelle.dart';
 import '../models/previsions.dart';
 import '../models/reglages_irrigation.dart';
 import 'api_service.dart';
@@ -264,8 +265,23 @@ class MockApiService implements ApiService {
   }
 
   @override
-  Future<ReponseAgent> envoyerQuestion(String question, List<MessageChat> historique) async {
+  Future<ReponseAgent> envoyerQuestion(
+    String question,
+    List<MessageChat> historique, {
+    PieceJointe? image,
+    PieceJointe? audio,
+  }) async {
     await Future.delayed(const Duration(milliseconds: 900));
+    if (image != null) return _analysePhoto();
+    if (audio != null && question.trim().isEmpty) {
+      final secondes = audio.duree?.inSeconds ?? 0;
+      return ReponseAgent(
+        texte: '**Message vocal reçu** (${secondes}s).\n\n'
+            'En mode simulation, la voix n\'est pas transcrite. Avec le serveur, l\'agent écoute votre message '
+            'et y répond comme à une question écrite.',
+        outils: const [OutilExecute(nom: 'transcrire_audio', libelle: 'Écoute du message vocal')],
+      );
+    }
     final q = question.toLowerCase();
     bool contient(List<String> mots) => mots.any(q.contains);
 
@@ -351,6 +367,32 @@ class MockApiService implements ApiService {
       outils: [OutilExecute(nom: 'consult_rag_knowledge', libelle: 'Base de connaissances agronomiques')],
     );
   }
+
+  /// Diagnostic d'exemple : en simulation, la photo n'est pas réellement analysée.
+  Future<ReponseAgent> _analysePhoto() async {
+    final r = await risqueMaladie();
+    return ReponseAgent(
+      texte: '**Analyse de la photo (exemple de simulation)**\n\n'
+          '- **Maladie probable :** oïdium (taches blanches poudreuses), confiance moyenne\n'
+          '- **Autres possibilités :** mildiou, carence en azote\n\n'
+          '**Risque mesuré par les capteurs :** ${r.niveau.libelle.toLowerCase()} (${(r.score * 100).round()} %).\n\n'
+          '**Conseils :**\n'
+          '- Retirer les feuilles touchées\n'
+          '- Arroser au pied, jamais sur les feuilles\n'
+          '- Prendre une nouvelle photo dans 3 jours pour suivre l\'évolution\n\n'
+          'Avec le serveur, la photo est analysée par le modèle de vision de l\'agent.',
+      outils: const [
+        OutilExecute(nom: 'analyser_photo', libelle: 'Analyse de la photo'),
+        OutilExecute(nom: 'evaluer_risque_maladies', libelle: 'Risque de maladies'),
+      ],
+    );
+  }
+
+  @override
+  Future<Parcelle> lireParcelle() => Parcelle.chargerLocale();
+
+  @override
+  Future<void> enregistrerParcelle(Parcelle parcelle) => parcelle.enregistrerLocale();
 
   @override
   void fermer() {
