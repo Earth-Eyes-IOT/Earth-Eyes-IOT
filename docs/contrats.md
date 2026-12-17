@@ -300,10 +300,12 @@ Remplie par l'utilisateur dans l'application (écran « Ma parcelle »).
   "surface_irriguee_m2": 120,
   "type_sol": "limoneux",
   "latitude": 33.89,
-  "longitude": -5.55
+  "longitude": -5.55,
+  "adresse": "Place El Hedim, Témara, Maroc"
 }
 ```
 
+- `adresse` est trouvée par l'application à partir du GPS (OpenStreetMap) ; elle sert seulement à l'affichage.
 - Tous les champs sauf `parcelle` et `nom` peuvent être `null` (pas encore renseignés).
 - `type_sol` : `argileux`, `limoneux` ou `sableux`.
 - `latitude` / `longitude` remplacent `FARM_LAT` / `FARM_LON` pour la météo et les données NASA.

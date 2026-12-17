@@ -30,6 +30,9 @@ class Parcelle {
   final double? latitude;
   final double? longitude;
 
+  /// Adresse lisible de la position (ex. « Place El Hedim, Témara »), trouvée à partir du GPS.
+  final String? adresse;
+
   const Parcelle({
     this.nom = 'Ma parcelle',
     this.culture,
@@ -38,6 +41,7 @@ class Parcelle {
     this.typeSol,
     this.latitude,
     this.longitude,
+    this.adresse,
   });
 
   /// Vrai quand les informations principales sont renseignées.
@@ -56,6 +60,7 @@ class Parcelle {
     String? typeSol,
     double? latitude,
     double? longitude,
+    String? adresse,
   }) =>
       Parcelle(
         nom: nom ?? this.nom,
@@ -65,6 +70,7 @@ class Parcelle {
         typeSol: typeSol ?? this.typeSol,
         latitude: latitude ?? this.latitude,
         longitude: longitude ?? this.longitude,
+        adresse: adresse ?? this.adresse,
       );
 
   static double? _nombre(dynamic v) => v is num ? v.toDouble() : (v is String ? double.tryParse(v) : null);
@@ -77,6 +83,7 @@ class Parcelle {
         typeSol: json['type_sol'] as String?,
         latitude: _nombre(json['latitude']),
         longitude: _nombre(json['longitude']),
+        adresse: json['adresse'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -88,6 +95,7 @@ class Parcelle {
         'type_sol': typeSol,
         'latitude': latitude,
         'longitude': longitude,
+        'adresse': adresse,
       };
 
   static const _cle = 'parcelle';

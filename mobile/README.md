@@ -8,7 +8,9 @@ Application Flutter (Android) de la parcelle connectée.
 |---|---|
 | Connexion obligatoire : e-mail et mot de passe, ou compte Google (Firebase Authentication) | ✅ |
 | Déverrouillage par empreinte (ou code du téléphone), activable dans les Réglages | ✅ |
-| Ma parcelle : nom, culture, type de sol, surfaces, position GPS | ✅ |
+| Ma parcelle : nom, culture, type de sol, surfaces, position GPS (carte à toucher, adresse trouvée automatiquement) | ✅ |
+| Accueil : carte de la parcelle avec l'adresse et un bouton Itinéraire (OpenStreetMap, sans clé) | ✅ |
+| Bandeau « Données d'exemple » bien visible en mode simulation | ✅ |
 | Aide « Comment ça marche ? » (icône ?) et explication de chaque valeur en la touchant | ✅ |
 | Capteurs en direct (3 nœuds, en ligne / hors ligne) | ✅ |
 | Irrigation : pompe, mode automatique, seuils, niveau de la cuve | ✅ |
