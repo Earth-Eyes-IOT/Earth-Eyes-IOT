@@ -229,8 +229,10 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
                       label: const Text('Continuer avec Google'),
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    // Wrap : passe à la ligne sur les petits écrans ou avec une grande police.
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(_inscription ? 'Déjà un compte ?' : 'Pas encore de compte ?'),
                         TextButton(
