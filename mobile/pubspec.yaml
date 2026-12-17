@@ -29,6 +29,11 @@ dependencies:
   # Position GPS de la parcelle
   geolocator: ^14.0.0
 
+# path_provider_foundation 2.6+ (iOS) exige les « native assets » de Flutter, encore expérimentaux :
+# on garde la version précédente, identique pour Android.
+dependency_overrides:
+  path_provider_foundation: <2.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
