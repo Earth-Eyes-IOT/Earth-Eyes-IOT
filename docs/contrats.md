@@ -284,8 +284,10 @@ Le serveur vérifie le jeton avec `firebase_admin.auth.verify_id_token(jeton)` (
 que pour les notifications) et répond **401** si le jeton est absent ou invalide. Le jeton expire au bout d'une
 heure ; l'application le renouvelle automatiquement.
 
-Les routes appelées par le pont MQTT (`POST /sensors`, `POST /nodes/statut`, `POST /anomalies`) ne viennent
-pas de l'application : elles peuvent être protégées par une clé partagée dans `.env` plutôt que par Firebase.
+Les routes appelées par le pont MQTT (`POST /sensors`, `POST /nodes/statut`) ne viennent pas de l'application :
+elles exigent l'en-tête `X-Cle-Pont`, égal à la variable `CLE_PONT` du `.env` (même valeur pour le pont et le serveur).
+
+`GET /sante` reste publique : sonde du Raspberry Pi (`HEALTH_URL`) et de Docker.
 
 ## 10. Description de la parcelle : `GET` / `POST /settings/parcel`
 

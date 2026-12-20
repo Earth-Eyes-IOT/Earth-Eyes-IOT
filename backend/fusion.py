@@ -1,9 +1,7 @@
-import os
 from datetime import datetime, timezone, timedelta
 import db
 from openmeteo_weather import prevision
 
-LAT, LON = float(os.getenv("FARM_LAT", "33.89")), float(os.getenv("FARM_LON", "-5.55"))
 TBASE = 10.0
 
 def _smap(lat, lon):
@@ -23,7 +21,7 @@ def humidite_sol():
     vals = [v for m in recents for v in (m["humidite_sol_1"], m["humidite_sol_2"]) if v is not None]
     if vals:
         return {"valeur": round(sum(vals) / len(vals), 1), "source": "capteur"}
-    v = _smap(LAT, LON)
+    v = _smap(*db.position())
     return {"valeur": v, "source": "SMAP" if v is not None else "indisponible"}
 
 def degres_jours(jours=30):
@@ -36,7 +34,7 @@ def degres_jours(jours=30):
         dd = sum(max(0, (max(v) + min(v)) / 2 - TBASE) for v in par_jour.values())
         return {"valeur": round(dd, 1), "source": "capteur"}
     try:
-        p = prevision(LAT, LON, 3)
+        p = prevision(*db.position(), 3)
         dd = sum(max(0, (j["tmax"] + j["tmin"]) / 2 - TBASE) for j in p)
         return {"valeur": round(dd, 1), "source": "Open-Meteo"}
     except Exception:

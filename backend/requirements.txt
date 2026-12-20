@@ -15,3 +15,4 @@ pytest
 httpx
 firebase-admin
 python-multipart
+python-dotenv

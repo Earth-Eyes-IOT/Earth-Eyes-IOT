@@ -44,6 +44,16 @@ Chaque dossier a son propre README avec les détails.
 
 ## Lancer le projet
 
+Le plus simple, avec Docker : copier `.env.example` en `.env`, le remplir, puis à la racine :
+
+```
+docker compose up -d --build
+```
+
+Ça lance le broker MQTT sécurisé, le backend et le pont. Ajouter `--profile simulation` pour les nœuds simulés. Détails dans [backend/README.md](backend/README.md).
+
+Sans Docker, étape par étape :
+
 1. Broker MQTT : dans `iot/`, lancer `./install.ps1` puis `./start-broker.ps1` (Docker nécessaire).
 2. Backend : dans `backend/`, installer `requirements.txt` puis lancer `python app.py`. La doc de l'API est sur http://127.0.0.1:8000/docs.
 3. Pont : dans `gateway/`, lancer `python bridge.py`.

@@ -1,4 +1,4 @@
-import os, sqlite3
+import json, os, sqlite3
 from datetime import datetime, timezone, timedelta
 
 DB_PATH = os.getenv("DB_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ferme.db"))
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS anomalies(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, noeud TEXT, type TEXT,
   capteur TEXT, message TEXT, gravite TEXT);
 CREATE TABLE IF NOT EXISTS statuts(noeud TEXT PRIMARY KEY, statut TEXT, ts TEXT);
+CREATE TABLE IF NOT EXISTS parcelles(parcelle TEXT PRIMARY KEY, donnees TEXT, ts TEXT);
 """
 DEFAUTS = {"seuil_min": "25", "seuil_max": "40", "mode_auto": "true"}
 COLS = ["parcelle", "noeud", "ts", "humidite_sol_1", "humidite_sol_2", "temperature_air",
@@ -108,3 +109,33 @@ def list_anomalies(limit=50):
         rows = c.execute("SELECT * FROM anomalies ORDER BY id DESC LIMIT ?", (limit,))
         return [{"id": f"a-{r['id']}", "noeud": r["noeud"], "type": r["type"], "capteur": r["capteur"],
                  "message": r["message"], "gravite": r["gravite"], "timestamp": r["ts"]} for r in rows]
+
+# --- Description de la parcelle (écran « Ma parcelle » de l'application) ---
+
+PARCELLE_VIDE = {"nom": "Ma parcelle", "culture": None, "surface_totale_m2": None,
+                 "surface_irriguee_m2": None, "type_sol": None, "latitude": None,
+                 "longitude": None, "adresse": None}
+
+def get_parcelle(parcelle="p1"):
+    with conn() as c:
+        r = c.execute("SELECT donnees FROM parcelles WHERE parcelle=?", (parcelle,)).fetchone()
+    d = {**PARCELLE_VIDE, **(json.loads(r["donnees"]) if r else {})}
+    d["parcelle"] = parcelle
+    return d
+
+def set_parcelle(d):
+    d = dict(d)
+    parcelle = d.pop("parcelle", "p1") or "p1"
+    with conn() as c:
+        c.execute("INSERT OR REPLACE INTO parcelles VALUES(?,?,?)",
+                  (parcelle, json.dumps(d, ensure_ascii=False), now_iso()))
+
+def position(parcelle="p1"):
+    """Position de la parcelle saisie dans l'application, sinon FARM_LAT / FARM_LON."""
+    try:
+        p = get_parcelle(parcelle)
+        if p["latitude"] is not None and p["longitude"] is not None:
+            return float(p["latitude"]), float(p["longitude"])
+    except sqlite3.Error:
+        pass
+    return float(os.getenv("FARM_LAT", "33.89")), float(os.getenv("FARM_LON", "-5.55"))

@@ -30,7 +30,7 @@ def decider_irrigation() -> dict:
     """Décide s'il faut arroser maintenant, d'après l'humidité, la cuve, la pluie prévue et les seuils."""
     r, h = db.get_reglages(), fusion.humidite_sol()
     cuve = min((m["niveau_cuve_pct"] for m in db.latest() if m["niveau_cuve_pct"] is not None), default=0)
-    try: pluie = pluie_prevue_mm(fusion.LAT, fusion.LON, 1)
+    try: pluie = pluie_prevue_mm(*db.position(), 1)
     except Exception: pluie = 0.0
     seuil = float(r["seuil_min"])
     if h["valeur"] is None: d, why = "inconnu", "aucune mesure d'humidité disponible"

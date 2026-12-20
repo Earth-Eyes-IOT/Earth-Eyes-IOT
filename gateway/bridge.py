@@ -3,13 +3,21 @@ import paho.mqtt.client as mqtt
 import requests
 
 API = os.getenv("API_URL", "http://127.0.0.1:8000")
-USER, PWD = os.getenv("MQTT_USER", "gateway"), os.getenv("MQTT_PASS", "")
-TAMPON = "tampon.jsonl"
+USER = os.getenv("MQTT_USER", "earth_eyes")
+PWD = os.getenv("MQTT_PASSWORD") or os.getenv("MQTT_PASS", "")
+PORT = int(os.getenv("MQTT_PORT", "8883"))          # 8883 : broker TLS d'Ikram ; 1883 : broker de test
+CA = os.getenv("MQTT_CA_CERT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "iot", "ca.crt"))
+# Clé partagée avec le serveur (CLE_PONT) : seules les mesures du pont sont acceptées.
+ENTETES = {"X-Cle-Pont": os.getenv("CLE_PONT", "")}
+TAMPON = os.getenv("TAMPON", "tampon.jsonl")
 verrou = threading.Lock()
 
 def envoyer(path, data):
     try:
-        return requests.post(API + path, json=data, timeout=5).ok
+        r = requests.post(API + path, json=data, headers=ENTETES, timeout=5)
+        if r.status_code == 401:
+            print("Le serveur refuse le pont : vérifier CLE_PONT des deux côtés.")
+        return r.ok
     except requests.RequestException:
         return False
 
@@ -44,9 +52,13 @@ def on_message(client, userdata, msg):
 def on_connect(client, userdata, flags, rc, props=None):
     client.subscribe([("ferme/+/+/mesures", 1), ("ferme/+/+/statut", 1)])
 
-c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="pont-api")
 c.username_pw_set(USER, PWD)
+if PORT != 1883:
+    c.tls_set(ca_certs=CA)
+    if os.getenv("MQTT_TLS_VERIFIER_NOM", "true").lower() == "false":
+        c.tls_insecure_set(True)      # entre conteneurs Docker uniquement
 c.on_connect, c.on_message = on_connect, on_message
 threading.Thread(target=vider_tampon, daemon=True).start()
-c.connect(os.getenv("MQTT_HOST", "localhost"), 1883)
+c.connect(os.getenv("MQTT_HOST", "localhost"), PORT)
 c.loop_forever()

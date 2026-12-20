@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from PIL import Image
 import numpy as np
-import db, iot, notifications
+import db, iot, notifications, securite
 # Importer les modules et le schéma
 import json
 from schema import ParcelRecord
@@ -35,7 +35,10 @@ from fastapi.middleware.cors import CORSMiddleware
 import db, iot
 
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Jeton Firebase de l'application et clé du pont MQTT (docs/contrats.md, section 9).
+app.middleware("http")(securite.middleware)
 db.init()
+app.router.on_startup.append(securite.annoncer)
 app.include_router(iot.router)
 app.router.on_startup.append(notifications.demarrer)
 
@@ -339,11 +342,36 @@ async def predict(
 from step5_llm.agronomic_agent import run_agronomic_agent, run_agronomic_agent_on_photo
 from step5_llm.llm_service import ask_agronomist_interactive
 
+class PieceJointe(BaseModel):
+    mime_type: str
+    data: str            # base64
+
 class ChatRequest(BaseModel):
-    question: str
+    question: str = ""
     history: Optional[list] = []
     current_form: Optional[dict] = {}
     context: Optional[dict] = None
+    image: Optional[PieceJointe] = None    # photo de plante (diagnostic)
+    audio: Optional[PieceJointe] = None    # message vocal
+
+# Taille maximale des pièces jointes, en caractères base64 (≈ 6 Mo et 4 Mo de fichier).
+MAX_IMAGE_B64 = 8_000_000
+MAX_AUDIO_B64 = 5_500_000
+TYPES_IMAGE = {"image/jpeg", "image/png", "image/webp"}
+TYPES_AUDIO = {"audio/wav", "audio/x-wav", "audio/mp4", "audio/aac", "audio/mpeg", "audio/ogg"}
+
+def _contexte_parcelle(ctx: dict) -> dict:
+    """Ajoute au contexte de l'agent la culture et la position saisies dans l'application."""
+    p = db.get_parcelle((ctx or {}).get("parcelle") or "p1")
+    ctx = dict(ctx or {})
+    if p.get("latitude") is not None and p.get("longitude") is not None:
+        ctx.setdefault("lat", p["latitude"])
+        ctx.setdefault("lon", p["longitude"])
+    if p.get("culture"):
+        ctx.setdefault("crop_type", p["culture"].lower())
+    if p.get("surface_irriguee_m2"):
+        ctx.setdefault("surface_hectares", round(p["surface_irriguee_m2"] / 10000, 4))
+    return ctx
 
 @app.post("/agent-upload-photo")
 async def agent_upload_photo(
@@ -390,15 +418,48 @@ async def chat(req: ChatRequest):
     Orchestre les outils scientifiques (NASA POWER, SMAP, SRTM, RAG INRA)
     et met à jour dynamiquement l'interface utilisateur.
     """
+    from starlette.concurrency import run_in_threadpool
+    from step5_llm import multimodal
     form_ctx = req.current_form or {}
     custom_ctx = req.context or {}
-    ctx = {**form_ctx, **custom_ctx}
+    ctx = _contexte_parcelle({**form_ctx, **custom_ctx})
+
+    # Photo : diagnostic par la vision de Gemini, complété par le risque mesuré par les capteurs.
+    if req.image:
+        if req.image.mime_type not in TYPES_IMAGE:
+            raise HTTPException(415, "Format de photo non pris en charge (JPEG ou PNG).")
+        if len(req.image.data) > MAX_IMAGE_B64:
+            raise HTTPException(413, "Photo trop lourde.")
+        return await run_in_threadpool(multimodal.repondre_photo, req.image.data, req.image.mime_type, req.question, ctx)
+
+    # Message vocal : transcription, puis traitement comme une question écrite.
+    question, transcription = req.question, None
+    if req.audio:
+        if req.audio.mime_type not in TYPES_AUDIO:
+            raise HTTPException(415, "Format audio non pris en charge (WAV).")
+        if len(req.audio.data) > MAX_AUDIO_B64:
+            raise HTTPException(413, "Message vocal trop long.")
+        transcription = await run_in_threadpool(multimodal.transcrire_audio, req.audio.data, req.audio.mime_type)
+        if not transcription:
+            return {"status": "error",
+                    "response": "Je n'ai pas compris le message vocal. Parlez plus près du micro, ou écrivez votre question.",
+                    "tools_executed": [{"tool_name": "transcrire_audio", "label": "🎤 Écoute du message vocal",
+                                        "status": "error", "summary": "Transcription impossible"}],
+                    "ui_action": None, "ui_payload": None}
+        question = f"{question}\n{transcription}".strip()
+    if not question:
+        raise HTTPException(400, "Question vide.")
+
     agent_result = run_agronomic_agent(
-        message=req.question,
+        message=question,
         history=req.history or [],
         context=ctx
     )
-    
+    if transcription:
+        agent_result["transcription"] = transcription
+        agent_result["response"] = f"🎤 *« {transcription} »*\n\n{agent_result.get('response', '')}"
+        agent_result["tools_executed"] = [{"tool_name": "transcrire_audio", "label": "🎤 Écoute du message vocal",
+                                           "status": "success", "summary": transcription[:80]}] + list(agent_result.get("tools_executed") or [])
     # Formater les données de rotation si cet outil a été exécuté pour l'interface
     if agent_result.get("ui_payload") and isinstance(agent_result["ui_payload"], dict) and "recommendations" in agent_result["ui_payload"]:
         rot_data = agent_result["ui_payload"]

@@ -1,0 +1,9 @@
+.env
+*.env
+secrets/
+*.db
+*.sqlite3
+__pycache__/
+*.pyc
+test_api.db
+.pytest_cache/

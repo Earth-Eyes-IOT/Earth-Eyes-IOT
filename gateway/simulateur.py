@@ -3,8 +3,10 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
 BROKER = os.getenv("MQTT_HOST", "localhost")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
-USER, PWD = os.getenv("MQTT_USER", "gateway"), os.getenv("MQTT_PASS", "")
+PORT = int(os.getenv("MQTT_PORT", "8883"))          # 8883 : broker TLS d'Ikram ; 1883 : broker de test
+USER = os.getenv("MQTT_USER", "earth_eyes")
+PWD = os.getenv("MQTT_PASSWORD") or os.getenv("MQTT_PASS", "")
+CA = os.getenv("MQTT_CA_CERT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "iot", "ca.crt"))
 PARCELLE, NOEUDS, INTERVALLE = "p1", ["noeud2", "noeud3"], 5
 
 etat = {n: {"sol1": random.uniform(30, 40), "sol2": random.uniform(30, 40),
@@ -24,8 +26,12 @@ def on_connect(client, userdata, flags, rc, props=None):
 
 clients = {}
 for n in NOEUDS:
-    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"simulateur-{n}")
     c.username_pw_set(USER, PWD)
+    if PORT != 1883:
+        c.tls_set(ca_certs=CA)
+        if os.getenv("MQTT_TLS_VERIFIER_NOM", "true").lower() == "false":
+            c.tls_insecure_set(True)
     c.will_set(f"ferme/{PARCELLE}/{n}/statut", "offline", qos=1, retain=True)
     c.on_connect, c.on_message = on_connect, on_message
     c.connect(BROKER, PORT); c.loop_start()

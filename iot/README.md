@@ -31,7 +31,7 @@ Le port TCP 8883 est publié sur `127.0.0.1` par défaut. Pour servir le Raspber
 | `MQTT_PASSWORD` | vide | Saisi de façon masquée au lancement si absent |
 | `MQTT_CA_CERT` | `ca.crt` | Certificat CA, chemin absolu ou relatif à `iot/` |
 | `SERVER_URL` | `http://127.0.0.1:8765` | Adresse du serveur. Par défaut la sonde interroge sa racine |
-| `HEALTH_URL` | dérivée de `SERVER_URL` | URL de sonde complète facultative, par exemple `http://192.168.1.20:8000/nodes` |
+| `HEALTH_URL` | dérivée de `SERVER_URL` | URL de sonde complète facultative, par exemple `http://192.168.1.20:8000/sante` |
 | `HUMIDITY_MIN`, `HUMIDITY_MAX` | `25`, `35` | Seuils provisoires du mode dégradé |
 | `HUMIDITY_FILE` | `humidite.txt` | Valeur d’humidité locale du simulateur, entre 0 et 100 |
 

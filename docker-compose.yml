@@ -1,0 +1,99 @@
+# Earth-Eyes IoT : broker MQTT sécurisé + serveur FastAPI + pont MQTT -> API
+#
+#   1. Copier .env.example en .env et le remplir
+#   2. Placer la clé Firebase du serveur dans backend/secrets/firebase-adminsdk.json
+#   3. docker compose up -d --build
+#
+# Le Raspberry Pi et le simulateur d'Ikram se connectent au broker sur le port 8883
+# avec le certificat public : docker compose cp mqtt:/certs/ca.crt iot/ca.crt
+
+services:
+  mqtt-init:
+    image: eclipse-mosquitto:2
+    environment:
+      MQTT_USER: ${MQTT_USER}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      BROKER_HOST: ${BROKER_HOST:-localhost}
+    volumes:
+      - mqtt-auth:/auth
+      - mqtt-tls:/certs
+      - ./iot/generate-tls.sh:/generate-tls.sh:ro
+      - ./iot/mqtt-config/init-compose.sh:/init-compose.sh:ro
+    entrypoint: ["sh", "/init-compose.sh"]
+    restart: "no"
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    depends_on:
+      mqtt-init:
+        condition: service_completed_successfully
+    ports:
+      - "${MQTT_BIND:-0.0.0.0}:8883:8883"
+    volumes:
+      - ./iot/mqtt-config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-auth:/auth:ro
+      - mqtt-tls:/certs:ro
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    depends_on:
+      - mqtt
+    env_file: .env
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: "8883"
+      MQTT_CA_CERT: /certs/ca.crt
+      # Le certificat porte le nom du PC (BROKER_HOST), pas « mqtt » : entre conteneurs,
+      # seule la chaîne de certificats est vérifiée.
+      MQTT_TLS_VERIFIER_NOM: "false"
+      DB_PATH: /data/ferme.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - donnees:/data
+      - ./backend/secrets:/app/secrets:ro
+      - mqtt-tls:/certs:ro
+    restart: unless-stopped
+
+  pont:
+    build: ./gateway
+    depends_on:
+      - backend
+    environment:
+      API_URL: http://backend:8000
+      CLE_PONT: ${CLE_PONT:-}
+      MQTT_HOST: mqtt
+      MQTT_PORT: "8883"
+      MQTT_USER: ${MQTT_USER}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      MQTT_CA_CERT: /certs/ca.crt
+      MQTT_TLS_VERIFIER_NOM: "false"
+    volumes:
+      - mqtt-tls:/certs:ro
+      - tampon:/tampon
+    restart: unless-stopped
+
+  # Nœuds 2 et 3 simulés : docker compose --profile simulation up -d
+  simulateur:
+    build: ./gateway
+    profiles: ["simulation"]
+    depends_on:
+      - mqtt
+    command: ["python", "simulateur.py"]
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: "8883"
+      MQTT_USER: ${MQTT_USER}
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      MQTT_CA_CERT: /certs/ca.crt
+      MQTT_TLS_VERIFIER_NOM: "false"
+    volumes:
+      - mqtt-tls:/certs:ro
+    restart: unless-stopped
+
+volumes:
+  mqtt-auth:
+  mqtt-tls:
+  donnees:
+  tampon:
